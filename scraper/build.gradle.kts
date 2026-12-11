@@ -16,6 +16,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.jsoup)
     implementation(libs.gson)
+    implementation(libs.timber)
     implementation(libs.okhttp)
     androidTestImplementation(libs.test.androidx.espresso.core)
+    testImplementation(libs.test.junit)
 }

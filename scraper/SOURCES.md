@@ -1,0 +1,72 @@
+# Adding or fixing a source
+
+Sources live in `scraper/src/main/java/my/noveldokusha/scraper/sources/` and are
+registered in `Scraper.kt`. Every source is a plain HTML scraper on top of
+`NetworkClient`; there is no JavaScript engine, so a site must be server
+rendered (or have a JSON API) to be a good fit.
+
+## Checklist
+
+1. **Pick a source that is actually reachable without JS.** Open the catalog,
+   a series page and a chapter in a normal browser with JS disabled. If the
+   content is not there, skip it (or use the site's API).
+2. **Extend `SourceInterface.Catalog`.** `getCatalogList`, `getCatalogSearch`
+   and `getChapterList` are mandatory; cover and description have defaults.
+3. **Always wrap network work in `tryConnect { }`** and switch to
+   `Dispatchers.Default`. That converts exceptions into `Response.Error`
+   instead of crashing the screen.
+4. **Never use `!!` on a selector.** A site change should produce an empty
+   result or a clear error, not a `NullPointerException`.
+5. **Prefer `AdaptiveSelectors`** over `doc.selectFirst` for content that is
+   likely to change. It keeps a per-key fallback list and remembers which
+   selector worked, so a redesign degrades to the next selector instead of
+   breaking the source:
+
+   ```kotlin
+   AdaptiveSelectors.text(
+       doc,
+       "example.chapter.title",
+       "h1.reader-title",
+       ".chapter-title",
+       "h1",
+   )
+   ```
+
+6. **Add a fixture test.** Put a trimmed copy of the real HTML in
+   `scraper/src/test/resources/fixtures/` and assert on the parsed result in
+   `SourceParsingTest`. Fixtures must not contain the whole page, only the
+   markup the parser needs.
+7. **Register the source** in `Scraper.sourcesList`, add its name to
+   `strings/src/main/res/values/strings-no-translatable.xml`
+   (`source_name_<site>`), and add a `source__<site>` case to
+   `app/src/androidTest/java/my/noveldokusha/SourcesCatalogTest.kt`.
+
+## Anti-bot pages
+
+Cloudflare (and friends) sometimes answer with a `200`/`403` HTML page instead
+of the content. `NetworkClient.toDocument()` runs `AntiBotPage.check`, so such a
+page becomes a `ScraperBlockedException` with an actionable message. The
+`CloudFareVerificationInterceptor` opens the challenge in a WebView first, so
+most sources work after the user passes the check once. Do not add per-source
+workarounds for it.
+
+## Politeness
+
+`RetryInterceptor` retries idempotent requests on `429`/`5xx`/IO errors with
+exponential backoff and jitter, honouring `Retry-After`. `AutoThrottleInterceptor`
+limits concurrency per host and slows down a host that starts rejecting
+requests. Scrapers should therefore just issue requests; they do not need their
+own sleep/retry loops.
+
+## Pagination
+
+Keep pagination logic inside the source. Two common shapes:
+
+- query parameter (`?page=N`, `?pg=N`) — derive `isLastPage` from the presence
+  of a next-page link, or from a page shorter than the usual item count;
+- AJAX fragment endpoints (e.g. `/e/extend/fy.php?page=N&wjm=slug`) — fetch the
+  first page normally, then every extra page in a loop.
+
+When the list is rendered newest-first, make sure the final result is oldest
+first: `SourceInterface` expects the chapter list in reading order, and the
+downloader relies on it.

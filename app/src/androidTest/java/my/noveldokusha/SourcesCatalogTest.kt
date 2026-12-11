@@ -103,6 +103,21 @@ class SourcesCatalogTest {
         checkSourceCanBeOpened("Wuxia World")
     }
 
+    @Test
+    fun source__wuxia_world_eu() {
+        checkSourceCanBeOpened("WuxiaWorld EU")
+    }
+
+    @Test
+    fun source__wuxiaspot() {
+        checkSourceCanBeOpened("WuxiaSpot")
+    }
+
+    @Test
+    fun source__scribble_hub() {
+        checkSourceCanBeOpened("Scribble Hub")
+    }
+
     @OptIn(ExperimentalTestApi::class)
     private fun checkSourceCanBeOpened(nameOfSource: String) {
 

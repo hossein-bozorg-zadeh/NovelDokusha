@@ -90,7 +90,7 @@ class SakuraNovel(private val networkClient: NetworkClient) : SourceInterface.Ca
                     .get(bookUrl)
                     .toDocument()
                     .select(".series-chapterlists .flexch-infoz a")
-                    .map { ChapterResult(it.attr("title") ?: "", it.attr("href") ?: "") }
+                    .map { ChapterResult(it.attr("title"), it.attr("href")) }
                     .reversed()
             }
         }

@@ -102,7 +102,7 @@ class WbNovel(private val networkClient: NetworkClient) : SourceInterface.Catalo
                     .select("li[class=wp-manga-chapter]")
                     .map {
                         it.selectFirst("span")?.remove()
-                        ChapterResult(it.text() ?: "", it.selectFirst("a")?.attr("href") ?: "")
+                        ChapterResult(it.text(), it.selectFirst("a")?.attr("href") ?: "")
                     }
                     .reversed()
             }
