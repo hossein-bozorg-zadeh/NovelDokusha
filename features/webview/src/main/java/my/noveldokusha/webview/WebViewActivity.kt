@@ -49,7 +49,7 @@ class WebViewActivity : ComponentActivity() {
                 WebViewScreen(
                     toolbarTitle = extras.url,
                     webViewFactory = { webView },
-                    onBackClicked = { this@WebViewActivity.onBackPressed() },
+                    onBackClicked = { onBackPressedDispatcher.onBackPressed() },
                     onReloadClicked = { webView.reload() }
                 )
             }
