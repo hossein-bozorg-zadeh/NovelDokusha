@@ -33,7 +33,12 @@ private suspend fun Call.await(): Response = withContext(Dispatchers.IO) {
 suspend fun OkHttpClient.call(builder: Request.Builder) = newCall(builder.build()).await()
 
 fun Response.toDocument(): Document {
-    return Jsoup.parse(body.string())
+    val html = body.string()
+    // Every source parses pages through here, so an anti-bot interstitial is
+    // turned into a clear error once, instead of surfacing as a null selector
+    // (or a `!!` crash) deep inside a scraper.
+    AntiBotPage.check(request.url.toString(), html)
+    return Jsoup.parse(html)
 }
 
 fun Response.toJson(): JsonElement {

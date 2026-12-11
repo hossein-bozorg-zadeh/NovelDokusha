@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import my.noveldokusha.core.AppInternalState
+import my.noveldokusha.network.interceptors.AutoThrottleInterceptor
 import my.noveldokusha.network.interceptors.CloudFareVerificationInterceptor
 import my.noveldokusha.network.interceptors.DecodeResponseInterceptor
+import my.noveldokusha.network.interceptors.RetryInterceptor
 import my.noveldokusha.network.interceptors.UserAgentInterceptor
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -50,6 +52,8 @@ class ScraperNetworkClient @Inject constructor(
         .addInterceptor(UserAgentInterceptor())
         .addInterceptor(DecodeResponseInterceptor())
         .addInterceptor(CloudFareVerificationInterceptor(appContext))
+        .addInterceptor(RetryInterceptor())
+        .addInterceptor(AutoThrottleInterceptor())
         .cookieJar(cookieJar)
         .cache(Cache(cacheDir, cacheSize))
         .connectTimeout(30, TimeUnit.SECONDS)

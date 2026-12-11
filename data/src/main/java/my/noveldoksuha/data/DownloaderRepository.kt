@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.noveldokusha.core.Response
 import my.noveldokusha.core.map
+import my.noveldokusha.network.AntiBotPage
 import my.noveldokusha.network.NetworkClient
 import my.noveldokusha.network.toDocument
 import my.noveldokusha.scraper.Scraper
@@ -87,6 +88,7 @@ class DownloaderRepository @Inject constructor(
 
             scraper.getCompatibleSource(realUrl)?.also { source ->
                 val doc = networkClient.get(source.transformChapterUrl(realUrl)).toDocument()
+                AntiBotPage.check(realUrl, doc)
                 val data = my.noveldokusha.scraper.ChapterDownload(
                     body = source.getChapterText(doc) ?: return@also,
                     title = source.getChapterTitle(doc)
