@@ -20,14 +20,25 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      # The runner image ships a complete Android SDK. Passing `packages: ''`
+      # keeps the action from running `sdkmanager tools`, a package that no
+      # longer exists in the current repository and aborts the job.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Print SDK versions
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" || true
+          ls "$ANDROID_HOME/build-tools" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build and test
-        run: ./gradlew :app:assembleFossDebug :scraper:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:assembleFossDebug :scraper:testDebugUnitTest :networking:testDebugUnitTest --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
