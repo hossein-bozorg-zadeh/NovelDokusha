@@ -8,6 +8,20 @@ Feel free to fork it or use it as-is, but note that no further updates, bug fixe
 Android web novel reader. Reader focused on simplicity, improving reading immersion.
 Search from a large catalog of content, open your pick and just enjoy.
 
+## This fork
+
+Additions on top of upstream:
+
+- New sources: WuxiaWorld EU, WuxiaSpot and Scribble Hub.
+- Networking: automatic retries (search POSTs included), per-host throttling,
+  Cloudflare challenge handling and cancellable requests. Sources that were
+  dead or unreachable without JavaScript were removed.
+- **Settings → Sources → Check sources** exercises every remote source
+  (catalog, table of contents, first chapter text) and produces a copyable
+  report, so a broken selector shows up in the app instead of in the reader.
+- Offline fixture tests for new and reworked sources. See
+  [`scraper/SOURCES.md`](scraper/SOURCES.md) for how a source is added or fixed.
+
 # License
 Copyright © 2023, [nani](https://github.com/nanihadesuka), Released under [GPL-3](LICENSE) FOSS
 
