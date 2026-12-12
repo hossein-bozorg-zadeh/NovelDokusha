@@ -15,7 +15,7 @@ sealed interface SourceInterface {
     @get:StringRes
     val nameStrId: Int
     val baseUrl: String
-    val isLocalSource: Boolean get() = true
+    val isLocalSource: Boolean get() = false
     val requiresLogin: Boolean get() = false
 
     // Transform current url to preferred url

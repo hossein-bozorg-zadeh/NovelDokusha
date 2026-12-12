@@ -30,6 +30,7 @@ import my.noveldokusha.settings.sections.AppUpdates
 import my.noveldokusha.settings.sections.LibraryAutoUpdate
 import my.noveldokusha.settings.sections.SettingsBackup
 import my.noveldokusha.settings.sections.SettingsData
+import my.noveldokusha.settings.sections.SettingsSources
 import my.noveldokusha.settings.sections.SettingsTheme
 import my.noveldokusha.settings.sections.SettingsTranslationModels
 
@@ -41,6 +42,7 @@ internal fun SettingsScreenBody(
     onThemeSelected: (Themes) -> Unit,
     onCleanDatabase: () -> Unit,
     onCleanImageFolder: () -> Unit,
+    onCheckSources: () -> Unit,
     onBackupData: () -> Unit,
     onRestoreData: () -> Unit,
     onDownloadTranslationModel: (lang: String) -> Unit,
@@ -63,6 +65,8 @@ internal fun SettingsScreenBody(
             onCleanDatabase = onCleanDatabase,
             onCleanImageFolder = onCleanImageFolder
         )
+        HorizontalDivider()
+        SettingsSources(onCheckSources = onCheckSources)
         HorizontalDivider()
         SettingsBackup(
             onBackupData = onBackupData,
@@ -133,6 +137,7 @@ private fun Preview() {
                 onThemeSelected = { },
                 onCleanDatabase = { },
                 onCleanImageFolder = { },
+                onCheckSources = { },
                 onBackupData = { },
                 onRestoreData = { },
                 onDownloadTranslationModel = { },

@@ -61,6 +61,7 @@ class AppLocalSources @Inject constructor(
     override val nameStrId = R.string.source_name_local
     override val baseUrl = "local://"
     override val catalogUrl = "local://"
+    override val isLocalSource = true
     override val language = null
     override val iconUrl = Icons.Filled.Folder
 

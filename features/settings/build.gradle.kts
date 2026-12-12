@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.strings)
     implementation(projects.data)
     implementation(projects.scraper)
+    implementation(projects.networking)
     implementation(projects.navigation)
     implementation(projects.tooling.localDatabase)
     implementation(projects.tooling.textTranslator.domain)
@@ -20,6 +21,7 @@ dependencies {
     implementation(projects.tooling.backupCreate)
 
     implementation(libs.compose.androidx.activity)
+    implementation(libs.androidx.appcompat)
     implementation(libs.compose.material3.android)
     implementation(libs.compose.androidx.lifecycle.viewmodel)
     implementation(libs.compose.androidx.material.icons.extended)

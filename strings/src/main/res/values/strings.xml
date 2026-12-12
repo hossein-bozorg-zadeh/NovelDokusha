@@ -198,4 +198,24 @@
     <string name="cloudfare_firewall_failed_bypass">Cloudfare firewall failed bypass</string>
     <string name="tried_but_failed_to_bypass_cloudfare_firewall">Tried but failed to bypass cloudfare firewall</string>
 	<string name="features_reader_full_screen">Full screen</string>
+    <string name="settings_sources">Sources</string>
+    <string name="source_health_check">Check sources</string>
+    <string name="source_health_check_desc">Verify that every source still loads its catalog, chapter list and chapter text</string>
+    <string name="source_health_title">Source health</string>
+    <string name="source_health_deep_check">Deep check</string>
+    <string name="source_health_deep_check_desc">Also download the first chapter of the first result. Slower, but it catches parser breakage.</string>
+    <string name="source_health_run">Run all</string>
+    <string name="source_health_stop">Stop</string>
+    <string name="source_health_copy_report">Copy report</string>
+    <string name="source_health_retry">Retry</string>
+    <string name="source_health_only_problems">Only problems</string>
+    <string name="source_health_progress">%1$d of %2$d sources</string>
+    <string name="source_health_ok">OK</string>
+    <string name="source_health_empty">No content</string>
+    <string name="source_health_failed">Failed</string>
+    <string name="source_health_pending">Not checked</string>
+    <string name="source_health_checking">Checking…</string>
+    <string name="source_health_stopped">Stopped</string>
+    <string name="source_health_report_copied">Report copied to the clipboard</string>
+    <string name="source_health_ms">%1$d ms</string>
 </resources>

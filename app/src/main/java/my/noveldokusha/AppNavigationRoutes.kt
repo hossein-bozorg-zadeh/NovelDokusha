@@ -9,6 +9,7 @@ import my.noveldokusha.features.main.MainActivity
 import my.noveldokusha.features.reader.ReaderActivity
 import my.noveldokusha.globalsourcesearch.GlobalSourceSearchActivity
 import my.noveldokusha.navigation.NavigationRoutes
+import my.noveldokusha.settings.sources.SourceHealthActivity
 import my.noveldokusha.sourceexplorer.SourceCatalogActivity
 import my.noveldokusha.feature.local_database.BookMetadata
 import my.noveldokusha.webview.WebViewActivity
@@ -68,6 +69,10 @@ class AppNavigationRoutes @Inject constructor() : NavigationRoutes {
     ): Intent {
         return SourceCatalogActivity
             .IntentData(context, sourceBaseUrl = sourceBaseUrl)
+    }
+
+    override fun sourceHealth(context: Context): Intent {
+        return Intent(context, SourceHealthActivity::class.java)
     }
 
     override fun globalSearch(

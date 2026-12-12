@@ -12,16 +12,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import my.noveldoksuha.coreui.components.CollapsibleDivider
+import my.noveldokusha.navigation.NavigationRouteViewModel
 import my.noveldokusha.tooling.backup_create.onBackupCreate
 import my.noveldokusha.tooling.backup_restore.onBackupRestore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(
+    navigationRouteViewModel: NavigationRouteViewModel = viewModel(),
+) {
     val viewModel: SettingsViewModel = viewModel()
+    val context = LocalContext.current
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
         snapAnimationSpec = null,
@@ -55,6 +60,9 @@ fun SettingsScreen() {
                 onThemeSelected = viewModel::onThemeChange,
                 onCleanDatabase = viewModel::cleanDatabase,
                 onCleanImageFolder = viewModel::cleanImagesFolder,
+                onCheckSources = {
+                    context.startActivity(navigationRouteViewModel.sourceHealth(context))
+                },
                 onBackupData = onBackupCreate(),
                 onRestoreData = onBackupRestore(),
                 onDownloadTranslationModel = viewModel::downloadTranslationModel,
