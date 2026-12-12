@@ -16,6 +16,11 @@ import java.util.concurrent.Semaphore
  *
  * Each host is tracked independently, so one slow/blocked source never slows
  * down the others.
+ *
+ * The pacing uses a monotonic clock and sleeps outside the monitor: waiting
+ * threads reserve their own slot instead of queueing behind one thread that
+ * holds the lock for the whole delay. Wall-clock jumps (NTP, timezone changes)
+ * can no longer make a host look idle or wait for minutes.
  */
 internal class AutoThrottleInterceptor(
     private val maxConcurrentPerHost: Int = 4,
@@ -27,7 +32,9 @@ internal class AutoThrottleInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val host = chain.request().url.host
-        val state = hosts.getOrPut(host) { HostState(maxConcurrentPerHost, initialDelayMs) }
+        val state = hosts.getOrPut(host) {
+            HostState(maxConcurrentPerHost, initialDelayMs, maxDelayMs)
+        }
 
         state.acquire()
         try {
@@ -49,28 +56,38 @@ internal class AutoThrottleInterceptor(
     private class HostState(
         permits: Int,
         initialDelayMs: Long,
+        private val maxDelayMs: Long,
     ) {
         private val semaphore = Semaphore(permits)
         private val lock = Any()
         private var delayMs = initialDelayMs
-        private var lastRequestAt = 0L
+        private var lastRequestAtNanos = 0L
 
         fun acquire() = semaphore.acquire()
 
         fun release() = semaphore.release()
 
         fun awaitTurn() {
-            synchronized(lock) {
-                val elapsed = System.currentTimeMillis() - lastRequestAt
-                val wait = delayMs - elapsed
-                if (wait > 0) {
-                    try {
-                        Thread.sleep(wait)
-                    } catch (e: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                    }
+            val waitNanos = synchronized(lock) {
+                val now = System.nanoTime()
+                val earliest = if (lastRequestAtNanos == 0L) {
+                    now
+                } else {
+                    lastRequestAtNanos + delayMs * 1_000_000L
                 }
-                lastRequestAt = System.currentTimeMillis()
+                val slot = maxOf(now, earliest)
+                lastRequestAtNanos = slot
+                slot - now
+            }
+            if (waitNanos > 0) {
+                try {
+                    Thread.sleep(
+                        waitNanos / 1_000_000L,
+                        (waitNanos % 1_000_000L).toInt(),
+                    )
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
             }
         }
 
@@ -79,7 +96,7 @@ internal class AutoThrottleInterceptor(
                 delayMs = when {
                     statusCode == 429 || statusCode == 503 -> {
                         val hinted = retryAfterSeconds?.times(1000) ?: (delayMs * 2)
-                        hinted.coerceIn(500L, MAX_DELAY_MS)
+                        hinted.coerceIn(RATE_LIMIT_MIN_DELAY_MS, maxDelayMs)
                     }
                     statusCode in 200..399 ->
                         (delayMs * 9 / 10).coerceAtLeast(MIN_DELAY_MS)
@@ -90,13 +107,13 @@ internal class AutoThrottleInterceptor(
 
         fun recordFailure() {
             synchronized(lock) {
-                delayMs = (delayMs * 2).coerceAtMost(MAX_DELAY_MS)
+                delayMs = (delayMs * 2).coerceAtMost(maxDelayMs)
             }
         }
 
         private companion object {
             const val MIN_DELAY_MS = 100L
-            const val MAX_DELAY_MS = 10_000L
+            const val RATE_LIMIT_MIN_DELAY_MS = 500L
         }
     }
 }

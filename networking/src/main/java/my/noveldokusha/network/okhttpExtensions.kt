@@ -3,6 +3,7 @@ package my.noveldokusha.network
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
@@ -14,19 +15,27 @@ import org.jsoup.nodes.Document
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 private suspend fun Call.await(): Response = withContext(Dispatchers.IO) {
-    suspendCoroutine { continuation ->
+    suspendCancellableCoroutine { continuation ->
         enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWithException(e)
+                if (continuation.isActive) {
+                    continuation.resumeWithException(e)
+                }
             }
 
             override fun onResponse(call: Call, response: Response) {
-                continuation.resume(response)
+                if (continuation.isActive) {
+                    continuation.resume(response)
+                } else {
+                    response.close()
+                }
             }
         })
+        // A timeout in the caller (source health checks, for example) now cancels
+        // the underlying HTTP call instead of leaving it running in the background.
+        continuation.invokeOnCancellation { cancel() }
     }
 }
 
