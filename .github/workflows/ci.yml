@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -24,7 +24,7 @@ jobs:
       # keeps the action from running `sdkmanager tools`, a package that no
       # longer exists in the current repository and aborts the job.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: ''
 
@@ -35,13 +35,13 @@ jobs:
           ls "$ANDROID_HOME/build-tools" || true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build and test
         run: ./gradlew :app:assembleFossDebug :scraper:testDebugUnitTest :networking:testDebugUnitTest --stacktrace
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: noveldokusha-foss-debug
           path: app/build/outputs/apk/foss/debug/*.apk
