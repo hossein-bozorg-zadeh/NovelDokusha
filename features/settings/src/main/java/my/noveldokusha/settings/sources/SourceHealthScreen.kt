@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
@@ -200,7 +201,7 @@ private fun SourceHealthRow(
                     tint = statusColor,
                 )
                 SourceHealthItem.Phase.Pending -> Icon(
-                    Icons.Outlined.CheckCircle,
+                    Icons.Outlined.RadioButtonUnchecked,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.outlineVariant,
                 )
