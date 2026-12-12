@@ -88,6 +88,15 @@ class ScribbleHub(
     override suspend fun getChapterList(bookUrl: String): Response<List<ChapterResult>> =
         withContext(Dispatchers.Default) {
             tryConnect {
+                // The site exposes the complete TOC through one admin-ajax call.
+                // That replaces one request per 15 chapters: a 400 chapter book
+                // used to make 27 round trips before the list appeared.
+                val completeList = loadCompleteChapterList(bookUrl)
+                if (!completeList.isNullOrEmpty()) {
+                    return@tryConnect completeList
+                }
+
+                // Fallback for when the endpoint is blocked or changes shape.
                 val firstDoc = networkClient.get(bookUrl).toDocument()
                 val totalPages = tocPages(firstDoc)
                 val chapters = mutableListOf<ChapterResult>()
@@ -136,34 +145,102 @@ class ScribbleHub(
         input: String
     ): Response<PagedList<BookResult>> = withContext(Dispatchers.Default) {
         tryConnect {
-            val page = index + 1
-            val url = catalogUrl.toUrlBuilderSafe()
-                .ifCase(page > 1) { appendQueryParameter("pg", page.toString()) }
-                .toString()
-            // ScribbleHub's search is a JS-driven filter on top of the series
-            // finder. Sending the form as a POST still returns the unfiltered
-            // browse list in many cases, so results are also matched locally.
-            val response = networkClient.call(
-                postRequest(url).postPayload {
-                    add("seriescontains", input)
-                    add("series_text", input)
-                },
-                followRedirects = true
-            )
-            val books = parseBookCards(response.toDocument())
-                .filter { it.title.contains(input, ignoreCase = true) }
+            val query = input.trim()
+            // The livesearch endpoint returns a single ranked list, not pages.
+            if (query.isBlank() || index > 0) {
+                return@tryConnect PagedList(
+                    list = emptyList(),
+                    index = index,
+                    isLastPage = true
+                )
+            }
+
+            val liveResults = searchLive(query)
+            val books = if (!liveResults.isNullOrEmpty()) {
+                liveResults
+            } else {
+                // Fallback: search the browse page and match titles locally.
+                val url = catalogUrl.toUrlBuilderSafe().toString()
+                val response = networkClient.call(
+                    postRequest(url).postPayload {
+                        add("seriescontains", query)
+                        add("series_text", query)
+                    },
+                    followRedirects = true
+                )
+                parseBookCards(response.toDocument())
+                    .filter { it.title.contains(query, ignoreCase = true) }
+            }
+
             PagedList(
                 list = books,
                 index = index,
-                isLastPage = books.isEmpty() || books.size < ITEMS_PER_CATALOG_PAGE
+                isLastPage = true
             )
+        }
+    }
+
+    /** Search through the site's own livesearch endpoint (the one the header uses). */
+    private suspend fun searchLive(query: String): List<BookResult>? = try {
+        val response = networkClient.call(
+            postRequest(AJAX_URL).postPayload {
+                add("action", "wi_ajaxsearchmain")
+                add("strOne", query)
+                add("strType", "series")
+            },
+            followRedirects = true
+        )
+        if (!response.isSuccessful) {
+            Timber.w("ScribbleHub search returned HTTP ${response.code} for '$query'")
+            response.close()
+            null
+        } else {
+            parseSearchResults(response.toDocument()).takeIf { it.isNotEmpty() }
+        }
+    } catch (e: IOException) {
+        Timber.w(e, "ScribbleHub livesearch failed for '$query'")
+        null
+    }
+
+    /**
+     * Reads the complete chapter list from `wp-admin/admin-ajax.php`.
+     *
+     * `pagenum = -1` asks the site for all chapters in one HTML fragment. The
+     * fragment uses exactly the same `ol.toc_ol li.toc_w` markup as the page,
+     * so [parseChapterList] handles both.
+     */
+    private suspend fun loadCompleteChapterList(bookUrl: String): List<ChapterResult>? {
+        val seriesId = seriesId(bookUrl) ?: return null
+        return try {
+            val response = networkClient.call(
+                postRequest(AJAX_URL).postPayload {
+                    add("action", "wi_getreleases_pagination")
+                    add("pagenum", "-1")
+                    add("mypostid", seriesId)
+                },
+                followRedirects = true
+            )
+            if (!response.isSuccessful) {
+                Timber.w("ScribbleHub complete TOC returned HTTP ${response.code} for $bookUrl")
+                response.close()
+                return null
+            }
+            parseChapterList(response.toDocument()).takeIf { it.isNotEmpty() }
+        } catch (e: IOException) {
+            Timber.w(e, "ScribbleHub complete TOC failed for $bookUrl")
+            null
         }
     }
 
     companion object {
         const val BASE_URL = "https://www.scribblehub.com/"
+        private const val AJAX_URL = BASE_URL + "wp-admin/admin-ajax.php"
         private const val CHAPTERS_PER_TOC_PAGE = 15
         private const val ITEMS_PER_CATALOG_PAGE = 25
+
+    /** `/series/{id}/{slug}/` -> `{id}`; used by the all-at-once TOC endpoint. */
+    internal fun seriesId(bookUrl: String): String? =
+        Regex("""/series/(\d+)""").find(bookUrl)?.groupValues?.get(1)
 
     internal fun parseBookCards(
         doc: Document,
@@ -178,6 +255,35 @@ class ScribbleHub(
                 val title = link.text().trim().takeIf { it.isNotBlank() }
                     ?: return@mapNotNull null
                 val cover = box.selectFirst("div.search_img img")
+                    ?.let { it.attr("src").ifBlank { it.attr("data-src") } }
+                    .orEmpty()
+                BookResult(
+                    title = title,
+                    url = absoluteUrl(link.attr("href"), baseUrl),
+                    coverImageUrl = cover
+                )
+            }
+            .distinctBy { it.url }
+
+    /** `li.sh-ri` entries returned by `wi_ajaxsearchmain`. */
+    internal fun parseSearchResults(
+        doc: Document,
+        baseUrl: String = BASE_URL
+    ): List<BookResult> =
+        AdaptiveSelectors
+            .select(doc, "scribblehub.search", "li.sh-ri", "div.sh-ri")
+            .mapNotNull { item ->
+                val link = item.selectFirst("a[href*=\"/series/\"]")
+                    ?: return@mapNotNull null
+                // `.sh-t` holds just the title; the anchor text also contains
+                // author and chapter count, so prefer the dedicated element.
+                val title = item.selectFirst(".sh-t")
+                    ?.text()
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: link.text().trim().takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val cover = item.selectFirst("img.sh-cov")
                     ?.let { it.attr("src").ifBlank { it.attr("data-src") } }
                     .orEmpty()
                 BookResult(

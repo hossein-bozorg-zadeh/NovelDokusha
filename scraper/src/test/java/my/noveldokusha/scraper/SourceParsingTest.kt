@@ -132,6 +132,52 @@ class SourceParsingTest {
     }
 
     @Test
+    fun `scribblehub reads the complete TOC fragment returned by admin-ajax`() {
+        val chapters = ScribbleHub.parseChapterList(load("scribblehub_toc_all.html"))
+
+        assertEquals(15, chapters.size)
+        assertEquals("7.43 – Reunited", chapters[0].title)
+        assertEquals("7.57 – Street Show", chapters[14].title)
+        assertEquals(
+            "https://www.scribblehub.com/read/662502-dungeons-and-dalliances/chapter/1399222/",
+            chapters[14].url
+        )
+    }
+
+    @Test
+    fun `scribblehub reads the livesearch result fragment`() {
+        val books = ScribbleHub.parseSearchResults(load("scribblehub_search.html"))
+
+        assertEquals(2, books.size)
+        assertEquals("Dungeons and Dalliances", books[0].title)
+        assertEquals("https://www.scribblehub.com/series/135885/all-my-toys/", books[1].url)
+        assertEquals(
+            "https://cdn.scribblehub.com/seriesimg/mid/33/mid_662502.jpg",
+            books[0].coverImageUrl
+        )
+    }
+
+    @Test
+    fun `scribblehub extracts the series id from a book url`() {
+        assertEquals(
+            "662502",
+            ScribbleHub.seriesId("https://www.scribblehub.com/series/662502/dungeons-and-dalliances/")
+        )
+        assertEquals(null, ScribbleHub.seriesId("https://www.scribblehub.com/series/"))
+    }
+
+    @Test
+    fun `scribblehub reads a real chapter page and strips ads`() {
+        val doc = load("scribblehub_chapter_real.html")
+
+        assertEquals("Chapter 1: Triggs", ScribbleHub.parseChapterTitle(doc))
+        val text = ScribbleHub.parseChapterText(doc)
+        assertTrue(text.contains("This dream again"))
+        assertTrue(text.contains("The young man moaned"))
+        assertTrue(!text.contains("Advertisement"))
+    }
+
+    @Test
     fun `scribblehub reads toc page count from pagination script`() {
         val doc = load("scribblehub_chapters.html")
 

@@ -40,6 +40,19 @@ rendered (or have a JSON API) to be a good fit.
    `strings/src/main/res/values/strings-no-translatable.xml`
    (`source_name_<site>`), and add a `source__<site>` case to
    `app/src/androidTest/java/my/noveldokusha/SourcesCatalogTest.kt`.
+8. **Run it from Settings → Sources → Check sources.** The health screen calls
+   the catalog, TOC and chapter parser without touching your library, so a
+   selector change is visible before a reader hits it. Turn on *Deep check* to
+   download the first chapter of the first result as well.
+
+## Source health
+
+`SourceHealthChecker` (`scraper/.../health/`) runs the public source API in
+three stages, each with its own timeout: catalog → chapter list → chapter text.
+A result is `OK`, `EMPTY` (selectors returned nothing) or `FAILED` (network,
+HTTP or parser error). The settings screen shows one row per remote catalog
+source, a progress counter, and a copyable report that users can attach to a bug
+report. Add the same staged detail to new sources instead of swallowing errors.
 
 ## Anti-bot pages
 
@@ -52,11 +65,12 @@ workarounds for it.
 
 ## Politeness
 
-`RetryInterceptor` retries idempotent requests on `429`/`5xx`/IO errors with
-exponential backoff and jitter, honouring `Retry-After`. `AutoThrottleInterceptor`
-limits concurrency per host and slows down a host that starts rejecting
-requests. Scrapers should therefore just issue requests; they do not need their
-own sleep/retry loops.
+`RetryInterceptor` retries requests on `429`/`5xx`/IO errors with exponential
+backoff and jitter, honouring `Retry-After`. It retries `POST` too when the body
+is replayable (a `FormBody` is), which covers the search endpoints that use POST.
+`AutoThrottleInterceptor` limits concurrency per host and slows down a host that
+starts rejecting requests. Scrapers should therefore just issue requests; they
+do not need their own sleep/retry loops.
 
 ## Pagination
 
@@ -66,6 +80,9 @@ Keep pagination logic inside the source. Two common shapes:
   of a next-page link, or from a page shorter than the usual item count;
 - AJAX fragment endpoints (e.g. `/e/extend/fy.php?page=N&wjm=slug`) — fetch the
   first page normally, then every extra page in a loop.
+- "give me everything" AJAX actions (Scribble Hub's
+  `wi_getreleases_pagination` with `pagenum=-1`) — prefer one request over one
+  per page, and keep the paged loop as a fallback for when the action changes.
 
 When the list is rendered newest-first, make sure the final result is oldest
 first: `SourceInterface` expects the chapter list in reading order, and the
