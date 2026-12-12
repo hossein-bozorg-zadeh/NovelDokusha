@@ -30,25 +30,30 @@ class ReadNovelFull(
 ) : SourceInterface.Catalog {
     override val id = "read_novel_full"
     override val nameStrId = R.string.source_name_read_novel_full
-    override val baseUrl = "https://readnovelfull.com/"
+    override val baseUrl = BASE_URL
     override val catalogUrl = "https://readnovelfull.com/novel-list/most-popular-novel"
     override val language = LanguageCode.ENGLISH
 
     override suspend fun getChapterTitle(doc: Document): String? = null
 
-    override suspend fun getChapterText(doc: Document): String = withContext(Dispatchers.Default) {
-        doc.selectFirst("#chr-content")!!
-            .let { TextExtractor.get(it) }
+    override suspend fun getChapterText(doc: Document): String? = withContext(Dispatchers.Default) {
+        val content = doc.selectFirst("#chr-content")
+            ?: doc.selectFirst("div.chr-content")
+            ?: doc.selectFirst("#chapter-content")
+        content?.let { TextExtractor.get(it) }?.takeIf { it.isNotBlank() }
     }
 
     override suspend fun getBookCoverImageUrl(
         bookUrl: String
     ): Response<String?> = withContext(Dispatchers.Default) {
         tryConnect {
-            networkClient.get(bookUrl).toDocument()
-                .selectFirst(".book")
-                ?.select("img[src]")
+            val doc = networkClient.get(bookUrl).toDocument()
+            doc.selectFirst(".book img[src]")
                 ?.attr("src")
+                ?.takeIf { it.isNotBlank() }
+                ?: doc.selectFirst("meta[property=og:image]")
+                    ?.attr("content")
+                    ?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -56,8 +61,10 @@ class ReadNovelFull(
         bookUrl: String
     ): Response<String?> = withContext(Dispatchers.Default) {
         tryConnect {
-            networkClient.get(bookUrl).toDocument().selectFirst("#tab-description")
+            val doc = networkClient.get(bookUrl).toDocument()
+            (doc.selectFirst("#tab-description") ?: doc.selectFirst(".desc-text"))
                 ?.let { TextExtractor.get(it) }
+                ?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -66,21 +73,17 @@ class ReadNovelFull(
     ): Response<List<ChapterResult>> = withContext(Dispatchers.Default) {
         tryConnect {
             val doc = networkClient.get(bookUrl).toDocument()
-            val id = doc.selectFirst("#rating")!!.attr("data-novel-id")
+            val id = doc.selectFirst("#rating")
+                ?.attr("data-novel-id")
+                ?.takeIf { it.isNotBlank() }
+                ?: throw java.io.IOException("Novel id not found on $bookUrl")
+
             val url = "https://readnovelfull.com/ajax/chapter-archive"
                 .toUrlBuilderSafe()
                 .add("novelId", id)
                 .toString()
 
-            networkClient.get(url)
-                .toDocument()
-                .select("a[href]")
-                .map {
-                    ChapterResult(
-                        title = it.text(),
-                        url = baseUrl + it.attr("href").removePrefix("/")
-                    )
-                }
+            parseChapterList(networkClient.get(url).toDocument())
         }
     }
 
@@ -121,32 +124,72 @@ class ReadNovelFull(
         }
     }
 
-    private suspend fun parseToBooks(
+    internal suspend fun parseToBooks(
         doc: Document,
         index: Int
     ): Response<PagedList<BookResult>> = withContext(Dispatchers.Default) {
         tryConnect {
-            doc.selectFirst(".col-novel-main.archive")!!
-                .select(".row")
-                .mapNotNull {
-                    val link = it.selectFirst("a[href]") ?: return@mapNotNull null
-                    val bookCover = it.selectFirst("img[src]")?.attr("src") ?: ""
+            val container = doc.selectFirst(".col-novel-main.archive")
+                ?: doc.selectFirst(".col-novel-main")
+            val books = container
+                ?.select(".row")
+                .orEmpty()
+                .mapNotNull { row ->
+                    val link = row.selectFirst("h3.novel-title a[href]")
+                        ?: row.selectFirst(".novel-title a[href]")
+                        ?: row.selectFirst(".title a[href]")
+                        ?: return@mapNotNull null
+                    val title = link.text().trim().takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
                     BookResult(
-                        title = link.text(),
-                        url = baseUrl + link.attr("href").removePrefix("/"),
-                        coverImageUrl = bookCover
+                        title = title,
+                        url = absoluteUrl(link.attr("href")),
+                        coverImageUrl = row.selectFirst("img[src]")?.attr("src").orEmpty()
                     )
                 }
-                .let {
-                    PagedList(
-                        list = it,
-                        index = index,
-                        isLastPage = when (val nav = doc.selectFirst("ul.pagination")) {
-                            null -> true
-                            else -> nav.children().last()?.`is`(".disabled") ?: true
-                        }
-                    )
-                }
+                .distinctBy { it.url }
+
+            PagedList(
+                list = books,
+                index = index,
+                isLastPage = isLastCatalogPage(doc)
+            )
         }
+    }
+
+    /** Links in the AJAX chapter archive; they are all chapter links. */
+    internal fun parseChapterList(
+        doc: Document,
+        baseUrl: String = BASE_URL
+    ): List<ChapterResult> =
+        doc.select("li a[href*=/chapter-]")
+            .mapNotNull { link ->
+                val href = link.attr("href").takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val title = link.selectFirst(".nchr-text")
+                    ?.text()
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: link.attr("title").trim().takeIf { it.isNotBlank() }
+                    ?: link.text().trim().takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                ChapterResult(title = title, url = absoluteUrl(href, baseUrl))
+            }
+            .distinctBy { it.url }
+
+    private fun isLastCatalogPage(doc: Document): Boolean {
+        val navigation = doc.selectFirst("ul.pagination") ?: return true
+        val next = navigation.selectFirst("li.next")
+        if (next != null) {
+            return next.hasClass("disabled") || next.selectFirst("a[href]") == null
+        }
+        return navigation.select("li a[href]").isEmpty()
+    }
+
+    private fun absoluteUrl(href: String, baseUrl: String = BASE_URL): String =
+        if (href.startsWith("http")) href else baseUrl + href.removePrefix("/")
+
+    companion object {
+        const val BASE_URL = "https://readnovelfull.com/"
     }
 }

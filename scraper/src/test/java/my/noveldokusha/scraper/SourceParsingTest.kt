@@ -1,11 +1,17 @@
 package my.noveldokusha.scraper
 
 import my.noveldokusha.scraper.sources.ScribbleHub
+import my.noveldokusha.scraper.sources.ReadNovelFull
+import my.noveldokusha.scraper.sources.NovelUpdates
+import my.noveldokusha.scraper.sources.Wuxia
 import my.noveldokusha.scraper.sources.WuxiaSpot
 import my.noveldokusha.scraper.sources.WuxiaWorldEU
+import kotlinx.coroutines.runBlocking
+import my.noveldokusha.core.Response
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -200,5 +206,91 @@ class SourceParsingTest {
         assertTrue(text.contains("Natalie stepped through it"))
         assertTrue(!text.contains("Advertisement"))
         assertTrue(!text.contains("page_01.js"))
+    }
+
+    @Test
+    fun `readnovelfull reads catalog cards and detects a next page`() = runBlocking {
+        val source = ReadNovelFull(TestNetworkClient(""))
+
+        val response = source.parseToBooks(load("readnovelfull_books.html"), index = 0)
+        val page = (response as Response.Success).data
+
+        assertEquals(2, page.list.size)
+        assertEquals("World Defying Dan God", page.list[0].title)
+        assertEquals(
+            "https://readnovelfull.com/world-defying-dan-god-v1.html",
+            page.list[0].url
+        )
+        assertEquals(
+            "https://img.readnovelfull.com/thumb/t-200x89/World-Defying-Dan-God-I9g93loiB3.jpg",
+            page.list[0].coverImageUrl
+        )
+        assertFalse(page.isLastPage)
+    }
+
+    @Test
+    fun `readnovelfull reads the chapter archive`() {
+        val chapters = ReadNovelFull(TestNetworkClient(""))
+            .parseChapterList(load("readnovelfull_chapters.html"))
+
+        assertEquals(3, chapters.size)
+        assertEquals("Chapter 1 - Another Monday Morning", chapters[0].title)
+        assertEquals(
+            "https://readnovelfull.com/the-primal-hunter/chapter-1-another-monday-morning.html",
+            chapters[0].url
+        )
+    }
+
+    @Test
+    fun `readnovelfull reads chapter text`() = runBlocking {
+        val source = ReadNovelFull(TestNetworkClient(""))
+
+        val text = source.getChapterText(load("readnovelfull_chapter.html")).orEmpty()
+
+        assertTrue(text.contains("It was just another boring Monday morning"))
+        assertTrue(text.contains("Jake, previously enjoying the sweet embrace"))
+    }
+
+    @Test
+    fun `readnovelfull reads cover and description from the series page`() = runBlocking {
+        val html = javaClass.getResourceAsStream("/fixtures/readnovelfull_series.html")!!
+            .bufferedReader().use { it.readText() }
+        val source = ReadNovelFull(TestNetworkClient(html))
+
+        val cover = (source.getBookCoverImageUrl("https://readnovelfull.com/book.html") as Response.Success).data
+        val description = (source.getBookDescription("https://readnovelfull.com/book.html") as Response.Success).data
+
+        assertEquals(
+            "https://img.readnovelfull.com/thumb/t-300x439/the-primal-hunter-1755834259.jpg",
+            cover
+        )
+        assertTrue(description.orEmpty().contains("On just another normal Monday"))
+    }
+
+    @Test
+    fun `readnovelfull reports a missing novel id instead of crashing`() = runBlocking {
+        val source = ReadNovelFull(TestNetworkClient("<html><body>no rating</body></html>"))
+
+        val response = source.getChapterList("https://readnovelfull.com/book.html")
+
+        assertTrue(response is Response.Error)
+    }
+
+    @Test
+    fun `wuxia reports a missing novel id instead of crashing`() = runBlocking {
+        val source = Wuxia(TestNetworkClient("<html><body>no chapters</body></html>"))
+
+        val response = source.getChapterList("https://www.wuxia.blog/novel/x")
+
+        assertTrue(response is Response.Error)
+    }
+
+    @Test
+    fun `novelupdates reports a missing novel id instead of crashing`() = runBlocking {
+        val source = NovelUpdates(TestNetworkClient("<html><body>no form</body></html>"))
+
+        val response = source.getChapterList("https://www.novelupdates.com/series/x/")
+
+        assertTrue(response is Response.Error)
     }
 }
