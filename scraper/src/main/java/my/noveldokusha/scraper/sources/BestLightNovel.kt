@@ -32,7 +32,7 @@ class BestLightNovel(
     override suspend fun getChapterTitle(doc: Document): String? = null
 
     override suspend fun getChapterText(doc: Document): String = withContext(Dispatchers.Default) {
-        doc.selectFirst("#vung_doc")!!.let(TextExtractor::get)
+        TextExtractor.get(doc.selectFirst("#vung_doc"))
     }
 
     override suspend fun getBookCoverImageUrl(

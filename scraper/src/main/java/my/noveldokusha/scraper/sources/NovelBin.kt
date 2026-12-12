@@ -55,7 +55,7 @@ class NovelBin(private val networkClient: NetworkClient) : SourceInterface.Catal
 
     override suspend fun getChapterText(doc: Document): String =
         withContext(Dispatchers.Default) {
-            doc.selectFirst(".container .adsads")!!.let { TextExtractor.get(it) }
+            TextExtractor.get(doc.selectFirst(".container .adsads"))
         }
 
     override suspend fun getBookCoverImageUrl(bookUrl: String): Response<String?> =
@@ -86,7 +86,8 @@ class NovelBin(private val networkClient: NetworkClient) : SourceInterface.Catal
                     .attr("content")
                     .toUrlBuilderSafe()
                     .build()
-                    .lastPathSegment!!
+                    .lastPathSegment
+                    ?: throw java.io.IOException("Novel id not found for $bookUrl")
 
                 getRequest(
                     url =

@@ -94,7 +94,7 @@ class LightNovelWorld(
     ): Response<PagedList<BookResult>> = withContext(Dispatchers.Default) {
         tryConnect {
             val page = index + 1
-            val url = catalogUrl.toUrlBuilder()!!.apply {
+            val url = catalogUrl.toUrlBuilderSafe().apply {
                 if (page > 1) addPath(page.toString())
             }
             getBooksList(networkClient.get(url).toDocument(), index)

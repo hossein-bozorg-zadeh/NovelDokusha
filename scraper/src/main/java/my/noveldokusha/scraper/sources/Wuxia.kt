@@ -33,12 +33,15 @@ class Wuxia(
     override suspend fun getChapterText(
         doc: Document
     ): String = withContext(Dispatchers.Default) {
-        doc.selectFirst("div.panel-body.article")!!.also {
-            it.select(".pager").remove()
-            it.select(".fa.fa-calendar").remove()
-            it.select("button.btn.btn-default").remove()
-            it.select("div.recently-nav.pull-right").remove()
-        }.let { TextExtractor.get(it) }
+        doc.selectFirst("div.panel-body.article")
+            ?.also {
+                it.select(".pager").remove()
+                it.select(".fa.fa-calendar").remove()
+                it.select("button.btn.btn-default").remove()
+                it.select("div.recently-nav.pull-right").remove()
+            }
+            ?.let { TextExtractor.get(it) }
+            .orEmpty()
     }
 
     override suspend fun getBookCoverImageUrl(
@@ -70,7 +73,9 @@ class Wuxia(
     ): Response<List<ChapterResult>> = withContext(Dispatchers.Default) {
         tryConnect {
             val doc = networkClient.get(bookUrl).toDocument()
-            val id = doc.selectFirst("#more")!!.attr("data-nid")
+            val id = doc.selectFirst("#more")?.attr("data-nid")
+                ?.takeIf { it.isNotBlank() }
+                ?: throw java.io.IOException("Novel id not found in $bookUrl")
             val newChapters = doc.select("#chapters a[href]")
             val res = tryFlatConnect {
                 val request =
@@ -127,10 +132,11 @@ class Wuxia(
             }
             networkClient.get(url)
                 .toDocument()
-                .selectFirst("#table")!!
-                .children()
-                .first()!!
-                .children()
+                .selectFirst("#table")
+                ?.children()
+                ?.first()
+                ?.children()
+                .orEmpty()
                 .mapNotNull {
                     val link = it.selectFirst(".xxxx > a[href]") ?: return@mapNotNull null
                     val bookCover = it.selectFirst("img[src]")?.attr("src") ?: ""

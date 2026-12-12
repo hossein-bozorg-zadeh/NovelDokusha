@@ -40,13 +40,15 @@ class ReadLightNovel(
         }
 
     override suspend fun getChapterText(doc: Document): String = withContext(Dispatchers.Default) {
-        doc.selectFirst(".chapter-content3 > .desc")!!.let {
-            it.select("script").remove()
-            it.select("a").remove()
-            it.select(".ads-title").remove()
-            it.select(".hidden").remove()
-            TextExtractor.get(it)
-        }
+        doc.selectFirst(".chapter-content3 > .desc")
+            ?.let {
+                it.select("script").remove()
+                it.select("a").remove()
+                it.select(".ads-title").remove()
+                it.select(".hidden").remove()
+                TextExtractor.get(it)
+            }
+            .orEmpty()
     }
 
     override suspend fun getBookCoverImageUrl(

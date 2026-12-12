@@ -22,7 +22,7 @@ class Reddit : SourceInterface.Base {
     override suspend fun transformChapterUrl(
         url: String
     ): String = withContext(Dispatchers.Default) {
-        url.toUrlBuilder()!!.authority("old.reddit.com").toString()
+        url.toUrlBuilder()?.authority("old.reddit.com")?.toString() ?: url
     }
 
     override suspend fun getChapterTitle(
@@ -34,12 +34,13 @@ class Reddit : SourceInterface.Base {
     override suspend fun getChapterText(
         doc: Document
     ): String = withContext(Dispatchers.Default) {
-        doc.selectFirst(".linklisting")!!
-            .selectFirst(".usertext-body, .may-blank-within, .md-container")!!
-            .let {
+        doc.selectFirst(".linklisting")
+            ?.selectFirst(".usertext-body, .may-blank-within, .md-container")
+            ?.let {
                 it.select("table").remove()
                 it.select("blockquote").remove()
                 TextExtractor.get(it)
             }
+            .orEmpty()
     }
 }

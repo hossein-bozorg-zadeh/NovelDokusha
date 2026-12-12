@@ -71,12 +71,15 @@ class NovelUpdates(
     ): Response<List<ChapterResult>> = withContext(Dispatchers.Default) {
         tryConnect {
             val doc = networkClient.get(bookUrl).toDocument()
+            val postId = doc.selectFirst("#mypostid")?.attr("value")
+                ?.takeIf { it.isNotBlank() }
+                ?: throw java.io.IOException("Novel id not found in $bookUrl")
             val request = postRequest("https://www.novelupdates.com/wp-admin/admin-ajax.php")
                 .postPayload {
                     add("action", "nd_getchapters")
-                    add("mygrr", doc.selectFirst("#grr_groups")!!.attr("value"))
+                    add("mygrr", doc.selectFirst("#grr_groups")?.attr("value").orEmpty())
                     add("mygroupfilter", "")
-                    add("mypostid", doc.selectFirst("#mypostid")!!.attr("value"))
+                    add("mypostid", postId)
                 }
 
             networkClient.call(request)
@@ -84,8 +87,11 @@ class NovelUpdates(
                 .select("a[href]")
                 .asSequence()
                 .filter { it.hasAttr("data-id") }
-                .map {
-                    val title = it.selectFirst("span")!!.attr("title")
+                .mapNotNull {
+                    val title = it.selectFirst("span")?.attr("title")
+                        ?.takeIf { title -> title.isNotBlank() }
+                        ?: it.text().trim().takeIf { title -> title.isNotBlank() }
+                        ?: return@mapNotNull null
                     val url = "https:" + it.attr("href")
                     ChapterResult(title = title, url = url)
                 }.toList().reversed()

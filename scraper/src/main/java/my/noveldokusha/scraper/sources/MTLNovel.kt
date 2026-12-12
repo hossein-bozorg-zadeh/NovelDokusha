@@ -33,7 +33,7 @@ class MTLNovel(
     override suspend fun getChapterTitle(doc: Document): String? = null
 
     override suspend fun getChapterText(doc: Document): String = withContext(Dispatchers.Default) {
-        doc.selectFirst(".par.fontsize-16")!!.let { TextExtractor.get(it) }
+        TextExtractor.get(doc.selectFirst(".par.fontsize-16"))
     }
 
     override suspend fun getBookCoverImageUrl(
