@@ -23,10 +23,10 @@ import org.jsoup.nodes.Document
 class MeioNovel(private val networkClient: NetworkClient) : SourceInterface.Catalog {
     override val id = "meio_webnovel"
     override val nameStrId = R.string.source_name_meio_novel
-    override val baseUrl = "https://meionovel.id/"
-    override val catalogUrl = "https://meionovel.id/novel/?m_orderby=views"
+    override val baseUrl = "https://meionovels.com/"
+    override val catalogUrl = "https://meionovels.com/novel/?m_orderby=views"
     override val iconUrl =
-        "https://meionovel.id/wp-content/uploads/2021/01/cropped-logoa-sa-32x32.png"
+        "https://meionovels.com/favicon.ico"
     override val language = LanguageCode.INDONESIAN
 
     private suspend fun getPagesList(

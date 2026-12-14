@@ -56,11 +56,20 @@ class IndoWebnovel(private val networkClient: NetworkClient) : SourceInterface.C
         }
 
     override suspend fun getChapterTitle(doc: Document): String =
-        withContext(Dispatchers.Default) { doc.selectFirst("h2 > .title-chapter")?.text() ?: "" }
+        withContext(Dispatchers.Default) {
+            (doc.selectFirst("h2.title-chapter") ?: doc.selectFirst(".title-chapter"))
+                ?.text()
+                ?.trim()
+                .orEmpty()
+        }
 
     override suspend fun getChapterText(doc: Document): String =
         withContext(Dispatchers.Default) {
-            TextExtractor.get(doc.selectFirst(".container .adsads"))
+            val content = (doc.selectFirst(".container #content") ?: doc.selectFirst("#content"))
+                ?.clone()
+                ?: return@withContext ""
+            content.select("script, style, ins, iframe, .ads").remove()
+            TextExtractor.get(content).trim()
         }
 
     override suspend fun getBookCoverImageUrl(bookUrl: String): Response<String?> =
@@ -90,7 +99,7 @@ class IndoWebnovel(private val networkClient: NetworkClient) : SourceInterface.C
                 networkClient
                     .get(bookUrl)
                     .toDocument()
-                    .select(".series-chapterlist .flexch-infoz a")
+                    .select(".series-chapterlists .flexch-infoz a, .series-chapterlist .flexch-infoz a")
                     .map { ChapterResult(it.attr("title") ?: "", it.attr("href") ?: "") }
                     .reversed()
             }

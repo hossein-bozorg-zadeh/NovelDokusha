@@ -1,11 +1,14 @@
 package my.noveldokusha.scraper
 
 import my.noveldokusha.scraper.sources.ScribbleHub
+import my.noveldokusha.scraper.sources.IndoWebnovel
+import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.ReadNovelFull
 import my.noveldokusha.scraper.sources.NovelUpdates
 import my.noveldokusha.scraper.sources.Wuxia
 import my.noveldokusha.scraper.sources.WuxiaSpot
 import my.noveldokusha.scraper.sources.WuxiaWorldEU
+import my.noveldokusha.scraper.sources.WuxiaWorld
 import kotlinx.coroutines.runBlocking
 import my.noveldokusha.core.Response
 import org.jsoup.Jsoup
@@ -293,4 +296,138 @@ class SourceParsingTest {
 
         assertTrue(response is Response.Error)
     }
+
+    @Test
+    fun `wuxiaworld reads catalog cards`() {
+        val books = WuxiaWorld.parseBookCards(load("wuxiaworld_catalog.html"))
+
+        assertEquals(2, books.size)
+        assertEquals("I Fell into the Martial World with Instant Kill", books[0].title)
+        assertEquals(
+            "https://wuxiaworld.site/novel/i-fell-into-the-martial-world-with-instant-kill",
+            books[0].url
+        )
+        assertTrue(
+            books[0].coverImageUrl.startsWith(
+                "https://cdn.wuxiaworld.site/wp-content/uploads/2026/12/i-fell-into-the-martial-world"
+            )
+        )
+        assertEquals("Hiding Tunnels in Xianxia", books[1].title)
+    }
+
+    @Test
+    fun `wuxiaworld reads the one-request chapter list`() {
+        val chapters = WuxiaWorld.parseChapterList(load("wuxiaworld_chapters.html"))
+
+        assertEquals(3, chapters.size)
+        assertEquals("Chapter 1", chapters[0].title)
+        assertEquals(
+            "https://wuxiaworld.site/novel/the-reincarnated-doctor-wants-a-divorce/chapter-1",
+            chapters[0].url
+        )
+        assertEquals("Chapter 3", chapters[2].title)
+    }
+
+    @Test
+    fun `wuxiaworld reads chapter text and title`() = runBlocking {
+        val source = WuxiaWorld(TestNetworkClient(""))
+        val doc = load("wuxiaworld_chapter.html")
+
+        assertEquals("Chapter 1", source.getChapterTitle(doc))
+        val text = source.getChapterText(doc).orEmpty()
+        assertTrue(text.contains("When Wen Xi opened her eyes again"))
+        assertTrue(text.contains("ordinary medical worker"))
+    }
+
+    @Test
+    fun `wuxiaworld reads cover and description from the novel page`() = runBlocking {
+        val html = javaClass.getResourceAsStream("/fixtures/wuxiaworld_novel.html")!!
+            .bufferedReader().use { it.readText() }
+        val source = WuxiaWorld(TestNetworkClient(html))
+
+        val cover = (source.getBookCoverImageUrl("https://wuxiaworld.site/novel/x") as Response.Success).data
+        val description = (source.getBookDescription("https://wuxiaworld.site/novel/x") as Response.Success).data
+
+        assertTrue(cover.orEmpty().contains("thumb_64302a87010ec"))
+        assertTrue(description.orEmpty().contains("After witnessing her husband having an affair"))
+    }
+
+    @Test
+    fun `wuxiaworld follows chapter pagination`() = runBlocking {
+        val pageOne = fixtureText("wuxiaworld_chapters.html")
+        val pageTwo = fixtureText("wuxiaworld_chapters_page2.html")
+        val client = TestNetworkClient(pageOne) { url ->
+            if (url.contains("page=2")) pageTwo else pageOne
+        }
+
+        val chapters = (WuxiaWorld(client)
+            .getChapterList("https://wuxiaworld.site/novel/the-reincarnated-doctor-wants-a-divorce")
+            as Response.Success).data
+
+        assertEquals(4, chapters.size)
+        assertEquals("Chapter 4", chapters[3].title)
+        assertTrue(client.requestedUrls.any { it.contains("chapters?page=2") })
+    }
+
+    @Test
+    fun `lightnovelstranslations reads the new catalog cards`() = runBlocking {
+        val books = LightNovelsTranslations.parseCatalog(load("lnt_catalog.html"))
+
+        assertEquals(2, books.size)
+        assertEquals("Faceless Dropout", books[0].title)
+        assertEquals(
+            "https://lightnovelstranslations.com/novel/faceless-dropout/",
+            books[0].url
+        )
+        assertTrue(books[0].coverImageUrl.contains("Faithless-Dropout"))
+        assertEquals("I got a Cheat and Moved to Another World, so I Want to Live as I Like", books[1].title)
+    }
+
+    @Test
+    fun `lightnovelstranslations walks every volume of the table of contents`() = runBlocking {
+        val source = LightNovelsTranslations(TestNetworkClient(fixtureText("lnt_toc.html")))
+
+        val chapters = (source.getChapterList("https://lightnovelstranslations.com/novel/x/") as Response.Success).data
+
+        assertEquals(listOf("Chapter 1", "Chapter 2", "Chapter 51", "Chapter 52"), chapters.map { it.title })
+        assertTrue(chapters[0].url.endsWith("/chapter-1/"))
+    }
+
+    @Test
+    fun `lightnovelstranslations reads chapter title and text`() = runBlocking {
+        val source = LightNovelsTranslations(TestNetworkClient(""))
+        val doc = load("lnt_chapter.html")
+
+        assertEquals("Chapter 1", source.getChapterTitle(doc))
+        val text = source.getChapterText(doc).orEmpty()
+        assertTrue(text.contains("Satou Tarou"))
+    }
+
+    @Test
+    fun `indowebnovel reads chapters oldest first`() = runBlocking {
+        val source = IndoWebnovel(TestNetworkClient(fixtureText("indowebnovel_book.html")))
+
+        val chapters = (source.getChapterList("https://indowebnovel.id/series/never-die-extra/") as Response.Success).data
+
+        assertEquals(2, chapters.size)
+        assertTrue(chapters[0].url.endsWith("never-die-extra-chapter-499-bahasa-indonesia/"))
+        assertTrue(chapters[1].url.endsWith("never-die-extra-chapter-500-bahasa-indonesia/"))
+    }
+
+    @Test
+    fun `indowebnovel reads chapter title and text`() = runBlocking {
+        val source = IndoWebnovel(TestNetworkClient(""))
+        val doc = load("indowebnovel_chapter.html")
+
+        assertEquals(
+            "Never Die Extra – Chapter 1: Prologue. Evan D. Sherden, Dream Bahasa Indonesia",
+            source.getChapterTitle(doc)
+        )
+        assertTrue(source.getChapterText(doc).contains("Suatu hari di bulan Maret"))
+    }
+
+    private fun fixtureText(name: String): String =
+        javaClass.getResourceAsStream("/fixtures/$name")!!
+            .bufferedReader()
+            .use { it.readText() }
 }

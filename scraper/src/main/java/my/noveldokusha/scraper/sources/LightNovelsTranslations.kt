@@ -8,6 +8,7 @@ import my.noveldokusha.core.Response
 import my.noveldokusha.network.NetworkClient
 import my.noveldokusha.network.add
 import my.noveldokusha.network.addPath
+import my.noveldokusha.network.ifCase
 import my.noveldokusha.network.toDocument
 import my.noveldokusha.network.toJson
 import my.noveldokusha.network.toUrlBuilderSafe
@@ -17,6 +18,8 @@ import my.noveldokusha.scraper.SourceInterface
 import my.noveldokusha.scraper.TextExtractor
 import my.noveldokusha.scraper.domain.BookResult
 import my.noveldokusha.scraper.domain.ChapterResult
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 
 /**
  * Novel main page (chapter list) example:
@@ -62,24 +65,89 @@ class LightNovelsTranslations(
         }
     }
 
+    override suspend fun getChapterTitle(doc: Document): String? =
+        withContext(Dispatchers.Default) {
+            (doc.selectFirst(".text_story h2")
+                ?: doc.selectFirst("h1")
+                ?: doc.selectFirst(".title_story"))
+                ?.text()
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+        }
+
+    override suspend fun getChapterText(doc: Document): String? =
+        withContext(Dispatchers.Default) {
+            val content = doc.selectFirst(".text_story")?.clone() ?: return@withContext null
+            content.select("script, style, ins, iframe, .adsbygoogle").remove()
+            content.selectFirst("h2")?.remove()
+            TextExtractor.get(content).trim().takeIf { it.isNotBlank() }
+        }
+
     override suspend fun getChapterList(
         bookUrl: String
     ): Response<List<ChapterResult>> = withContext(Dispatchers.Default) {
         tryConnect {
-            val url = bookUrl.toUrlBuilderSafe()
-                .add("tab", "table_contents")
+            val bookDoc = networkClient.get(bookUrl).toDocument()
+            val volumes = bookDoc.select("section.lnt-volume[data-volume]")
+                .mapNotNull { it.attr("data-volume").trim().toIntOrNull() }
+                .distinct()
 
-            networkClient.get(url)
-                .toDocument()
-                .select(".chapter-item a[href]")
-                .map {
-                    ChapterResult(
-                        title = it.text(),
-                        url = it.attr("href")
+            val chapters = mutableListOf<ChapterResult>()
+            if (volumes.isEmpty()) {
+                chapters += parseChapterItems(bookDoc)
+            } else {
+                for (volume in volumes) {
+                    val inline = bookDoc.selectFirst(
+                        "section.lnt-volume[data-volume=$volume] .lnt-chapter-page"
                     )
+                    val inlinePage = inline?.attr("data-page")?.toIntOrNull()
+                    val total: Int
+                    if (inline != null && inlinePage == 1) {
+                        chapters += parseChapterItems(inline)
+                        total = inline.attr("data-total").toIntOrNull() ?: 0
+                    } else {
+                        val first = networkClient.get(chapterPageUrl(bookUrl, volume, 1))
+                            .toDocument()
+                        chapters += parseChapterItems(first)
+                        total = first.selectFirst(".lnt-chapter-page[data-total]")
+                            ?.attr("data-total")
+                            ?.toIntOrNull()
+                            ?: 0
+                    }
+
+                    val pages = if (total > 0) {
+                        ((total + CHAPTERS_PER_PAGE - 1) / CHAPTERS_PER_PAGE).coerceAtLeast(1)
+                    } else {
+                        1
+                    }
+                    for (page in 2..pages) {
+                        chapters += parseChapterItems(
+                            networkClient.get(chapterPageUrl(bookUrl, volume, page)).toDocument()
+                        )
+                    }
                 }
+            }
+
+            chapters.distinctBy { it.url }
         }
     }
+
+    private fun chapterPageUrl(bookUrl: String, volume: Int, page: Int): String =
+        bookUrl.toUrlBuilderSafe()
+            .add("tab", "table_contents")
+            .add("lnt_volume", volume.toString())
+            .ifCase(page > 1) { add("lnt_page", page.toString()) }
+            .toString()
+
+    private fun parseChapterItems(doc: Element): List<ChapterResult> =
+        doc.select(".chapter-item a[href]")
+            .mapNotNull { link ->
+                val url = link.attr("href").takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val title = link.text().trim().ifBlank { link.attr("title").trim() }
+                if (title.isBlank()) return@mapNotNull null
+                ChapterResult(title = title, url = url)
+            }
 
     override suspend fun getCatalogList(
         index: Int
@@ -96,20 +164,7 @@ class LightNovelsTranslations(
             }
 
             networkClient.get(url).toDocument()
-                .select(".read_list-story-item")
-                .mapNotNull {
-                    val titleElement = it.selectFirst(".read_list-story-item--title a[href]")
-                        ?: return@mapNotNull null
-
-                    BookResult(
-                        title = titleElement.text(),
-                        url = titleElement.attr("href"),
-                        coverImageUrl = it.selectFirst(".item_thumb img[src]")
-                            ?.attr("src") ?: "",
-                        description = it.selectFirst(".read_list-story-item--short_description")
-                            ?.text() ?: ""
-                    )
-                }
+                .let { parseCatalog(it) }
                 .let {
                     PagedList(
                         list = it,
@@ -153,5 +208,28 @@ class LightNovelsTranslations(
                     )
                 }
         }
+    }
+
+    companion object {
+        /** The table of contents paginates each volume in chunks of 50. */
+        private const val CHAPTERS_PER_PAGE = 50
+
+        internal fun parseCatalog(doc: Document): List<BookResult> =
+            doc.select(".read_list-story-item")
+                .mapNotNull {
+                    val titleElement = it.selectFirst(".wrap_item_content h3 a[href]")
+                        ?: it.selectFirst("h3 a[href]")
+                        ?: it.selectFirst(".read_list-story-item--title a[href]")
+                        ?: return@mapNotNull null
+
+                    BookResult(
+                        title = titleElement.text(),
+                        url = titleElement.attr("href"),
+                        coverImageUrl = it.selectFirst(".item_thumb img[src]")
+                            ?.attr("src") ?: "",
+                        description = it.selectFirst(".read_list-story-item--short_description")
+                            ?.text() ?: ""
+                    )
+                }
     }
 }
