@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import my.noveldokusha.features.main.MainActivity
 import my.noveldoksuha.coreui.AppTestTags
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,29 +67,13 @@ class SourcesCatalogTest {
     }
 
     @Test
-    fun source__mtlnovel() {
-        checkSourceCanBeOpened("MTLNovel")
-    }
-
-    @Test
     fun source__novelhall() {
         checkSourceCanBeOpened("NovelHall")
     }
 
     @Test
-    fun source__read_light_novel() {
-        checkSourceCanBeOpened("Read Light Novel")
-    }
-
-    @Test
     fun source__read_novel_full() {
         checkSourceCanBeOpened("Read Novel Full")
-    }
-
-    @Test
-    @Ignore("Behind discord now")
-    fun source__saikai() {
-        checkSourceCanBeOpened("Saikai")
     }
 
     @Test

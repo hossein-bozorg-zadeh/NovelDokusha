@@ -11,21 +11,14 @@ import my.noveldokusha.scraper.sources.KoreanNovelsMTL
 import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.LocalSource
-import my.noveldokusha.scraper.sources.MTLNovel
 import my.noveldokusha.scraper.sources.MeioNovel
-import my.noveldokusha.scraper.sources.MoreNovel
-import my.noveldokusha.scraper.sources.NovelBin
 import my.noveldokusha.scraper.sources.NovelHall
-import my.noveldokusha.scraper.sources.Novelku
-import my.noveldokusha.scraper.sources.ReadLightNovel
 import my.noveldokusha.scraper.sources.ReadNovelFull
 import my.noveldokusha.scraper.sources.Reddit
 import my.noveldokusha.scraper.sources.RoyalRoad
-import my.noveldokusha.scraper.sources.Saikai
 import my.noveldokusha.scraper.sources.SakuraNovel
 import my.noveldokusha.scraper.sources.ScribbleHub
 import my.noveldokusha.scraper.sources.Sousetsuka
-import my.noveldokusha.scraper.sources.WbNovel
 import my.noveldokusha.scraper.sources.Wuxia
 import my.noveldokusha.scraper.sources.WuxiaWorld
 import my.noveldokusha.scraper.sources.WuxiaWorldEU
@@ -47,7 +40,6 @@ class Scraper @Inject constructor(
     val sourcesList = setOf(
         localSource,
         LightNovelsTranslations(networkClient),
-        ReadLightNovel(networkClient),
         ReadNovelFull(networkClient),
         RoyalRoad(networkClient),
         my.noveldokusha.scraper.sources.NovelUpdates(networkClient),
@@ -56,11 +48,9 @@ class Scraper @Inject constructor(
         BestLightNovel(networkClient),
         _1stKissNovel(networkClient),
         Sousetsuka(),
-        Saikai(networkClient),
         BoxNovel(networkClient),
         LightNovelWorld(networkClient),
         NovelHall(networkClient),
-        MTLNovel(networkClient),
         WuxiaWorld(networkClient),
         WuxiaWorldEU(networkClient),
         WuxiaSpot(networkClient),
@@ -70,10 +60,6 @@ class Scraper @Inject constructor(
         BacaLightnovel(networkClient),
         SakuraNovel(networkClient),
         MeioNovel(networkClient),
-        MoreNovel(networkClient),
-        Novelku(networkClient),
-        WbNovel(networkClient),
-        NovelBin(networkClient),
     )
 
     val sourcesCatalogsList = sourcesList.filterIsInstance<SourceInterface.Catalog>()

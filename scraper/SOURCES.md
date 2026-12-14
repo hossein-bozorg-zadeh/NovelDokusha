@@ -5,6 +5,39 @@ registered in `Scraper.kt`. Every source is a plain HTML scraper on top of
 `NetworkClient`; there is no JavaScript engine, so a site must be server
 rendered (or have a JSON API) to be a good fit.
 
+## Audit log
+
+Last live audit: 2026-12-14. Catalogs, book pages and chapters were probed from
+this machine (and cross-checked with public HTTP checks when the local network
+was the suspect). What changed:
+
+- **Wuxia World** was rebuilt on Next.js. Rewritten for `/novels-list`
+  (`?search=` for search), `/novel/<slug>`, `/novel/<slug>/chapters` for the
+  table of contents (paginated, 50 chapters per page) and
+  `article.chapter-content .content-rendered` for text. Covered by fixtures.
+- **Indo Webnovel** chapter titles moved to `h2.title-chapter` and the text
+  now lives in `#content` (the old `.adsads` selector matched nothing), so
+  both were updated and covered by fixtures.
+- **WuxiaWorld EU** needed no changes: `#synopsis-text`,
+  `ol[aria-label="Chapters of <title>"]`, `h1.reader-title` and
+  `#chapter-content` all still match the live pages.
+- **Light Novels Translations** uses a new catalog card
+  (`.wrap_item_content h3 a`), a `.text_story` reader, and volume-paginated
+  chapter lists. The source now walks `section.lnt-volume` and
+  `lnt_volume`/`lnt_page` so the TOC is complete instead of stopping after the
+  first inline volume.
+- **Meio Novel** moved from `meionovel.id` to `meionovels.com`; the source was
+  updated to the new domain.
+- **Removed** because the site is gone or unreachable everywhere:
+  Novelku, Saikai, MoreNovel, Read Light Novel (parked domain), WbNovel (HTTP
+  500 on every page), NovelBin (HTTP 503) and MTLNovel (connection timeout).
+  The unregistered `AT` stub was deleted too.
+
+Sites that answer with Cloudflare/JS challenges were not dropped: the app's
+Cloudflare interceptor can solve those in a WebView. They stay listed but their
+selectors cannot be re-verified from this network; keep that in mind when they
+fail.
+
 ## Checklist
 
 1. **Pick a source that is actually reachable without JS.** Open the catalog,
