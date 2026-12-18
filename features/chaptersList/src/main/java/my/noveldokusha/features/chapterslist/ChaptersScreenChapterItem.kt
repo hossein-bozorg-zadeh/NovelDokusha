@@ -8,9 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.dp
 import my.noveldoksuha.coreui.components.AnimatedTransition
 import my.noveldoksuha.coreui.theme.ColorNotice
 import my.noveldoksuha.coreui.theme.InternalTheme
@@ -38,6 +41,7 @@ internal fun ChaptersScreenChapterItem(
     selected: Boolean,
     isLocalSource: Boolean,
     modifier: Modifier = Modifier,
+    downloading: Boolean = false,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
     onDownload: () -> Unit
@@ -71,12 +75,19 @@ internal fun ChaptersScreenChapterItem(
                     targetState = chapterWithContext.downloaded,
                     transitionSpec = { fadeIn() togetherWith fadeOut() }
                 ) { downloaded ->
-                    IconButton(onClick = onDownload) {
-                        Icon(
-                            if (downloaded) Icons.Filled.CloudDownload
-                            else Icons.Outlined.CloudDownload,
-                            null
-                        )
+                    IconButton(onClick = onDownload, enabled = !downloading) {
+                        if (downloading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                if (downloaded) Icons.Filled.CloudDownload
+                                else Icons.Outlined.CloudDownload,
+                                null
+                            )
+                        }
                     }
                 }
             }

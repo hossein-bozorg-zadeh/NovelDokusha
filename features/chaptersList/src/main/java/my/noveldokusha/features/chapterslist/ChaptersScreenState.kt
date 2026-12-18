@@ -13,6 +13,7 @@ internal data class ChaptersScreenState(
     val book: State<BookState>,
     val error: MutableState<String>,
     val selectedChaptersUrl: SnapshotStateMap<String, Unit>,
+    val downloadingChaptersUrl: SnapshotStateMap<String, Unit>,
     val chapters: SnapshotStateList<ChapterWithContext>,
     val isRefreshing: MutableState<Boolean>,
     val sourceCatalogNameStrRes: State<Int?>,

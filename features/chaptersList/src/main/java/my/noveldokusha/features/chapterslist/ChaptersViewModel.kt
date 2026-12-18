@@ -19,6 +19,7 @@ import my.noveldoksuha.data.EpubImporterRepository
 import my.noveldokusha.chapterslist.R
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.AppFileResolver
+import my.noveldokusha.core.Response
 import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.isContentUri
@@ -72,6 +73,7 @@ internal class ChaptersViewModel @Inject constructor(
         error = mutableStateOf(""),
         chapters = mutableStateListOf(),
         selectedChaptersUrl = mutableStateMapOf(),
+        downloadingChaptersUrl = mutableStateMapOf(),
         isRefreshing = mutableStateOf(false),
         sourceCatalogNameStrRes = mutableStateOf(source?.nameStrId),
         settingChapterSort = appPreferences.CHAPTERS_SORT_ASCENDING.state(viewModelScope),
@@ -230,9 +232,28 @@ internal class ChaptersViewModel @Inject constructor(
 
     fun downloadSelected() {
         if (state.isLocalSource.value) return
-        val list = state.selectedChaptersUrl.toList()
-        appScope.launch(Dispatchers.Default) {
-            list.forEach { appRepository.chapterBody.fetchBody(it.first) }
+        val pending = state.selectedChaptersUrl.keys
+            .filterNot { url -> state.chapters.any { it.chapter.url == url && it.downloaded } }
+        if (pending.isEmpty()) {
+            if (state.selectedChaptersUrl.isNotEmpty())
+                toasty.show(R.string.chapters_already_downloaded)
+            return
+        }
+
+        appScope.launch {
+            var failed = 0
+            pending.forEach { url ->
+                state.downloadingChaptersUrl[url] = Unit
+                try {
+                    if (appRepository.chapterBody.fetchBody(url) is Response.Error) failed++
+                } finally {
+                    state.downloadingChaptersUrl.remove(url)
+                }
+            }
+            toasty.show(
+                if (failed == 0) R.string.chapters_downloaded
+                else R.string.chapters_download_failed
+            )
         }
     }
 
@@ -241,6 +262,7 @@ internal class ChaptersViewModel @Inject constructor(
         val list = state.selectedChaptersUrl.toList()
         appScope.launch(Dispatchers.Default) {
             appRepository.chapterBody.removeRows(list.map { it.first })
+            toasty.show(R.string.downloads_removed)
         }
     }
 
@@ -290,8 +312,16 @@ internal class ChaptersViewModel @Inject constructor(
 
     fun onChapterDownload(chapter: ChapterWithContext) {
         if (state.isLocalSource.value) return
+        val url = chapter.chapter.url
+        if (state.downloadingChaptersUrl.containsKey(url)) return
         appScope.launch {
-            appRepository.chapterBody.fetchBody(chapter.chapter.url)
+            state.downloadingChaptersUrl[url] = Unit
+            try {
+                if (appRepository.chapterBody.fetchBody(url) is Response.Error)
+                    toasty.show(R.string.chapter_download_failed)
+            } finally {
+                state.downloadingChaptersUrl.remove(url)
+            }
         }
     }
 

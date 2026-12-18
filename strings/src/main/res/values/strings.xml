@@ -74,6 +74,11 @@
     <string name="reload">Reload</string>
     <string name="remove_selected_chapters_downloads">Remove selected chapters\' downloads</string>
     <string name="download_selected_chapters">Download selected chapters</string>
+    <string name="chapters_downloaded">Chapters downloaded</string>
+    <string name="chapters_download_failed">Some chapters could not be downloaded</string>
+    <string name="chapters_already_downloaded">Selected chapters are already downloaded</string>
+    <string name="chapter_download_failed">Could not download chapter</string>
+    <string name="downloads_removed">Downloads removed</string>
     <string name="set_as_read_selected_chapters">Set as read selected chapters</string>
     <string name="set_as_read_up_to_selected_chapter">Set as read up to selected chapter</string>
     <string name="set_as_Unread_up_to_selected_chapter">Set as Unread up to selected chapter</string>
