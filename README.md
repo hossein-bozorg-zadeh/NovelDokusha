@@ -24,12 +24,16 @@ Additions on top of upstream:
 - Library pull-to-refresh now runs the update worker for the visible tab,
   serializes periodic and manual runs, and reports when the library is
   already up to date.
-- Library backups can include app settings, and automatic backups can run
-  daily or weekly to a chosen folder, keeping the newest three archives.
-  JVM tests cover the settings codec and backup archive writer/reader,
-  including legacy archives without `preferences.json`.
-- **1stKissNovel** reads the chapter list from the book page first and falls
-  back to the AJAX chapters endpoint when the page is blocked or empty.
+- Library backups can include app settings. Automatic backups can run daily or
+  weekly to a chosen folder, optionally include images, keep a configurable
+  number of archives, or run immediately with **Back up now**. Restores
+  validate the archive, settings and book paths before writing and report one
+  final outcome. JVM tests cover the settings codec, backup archive
+  writer/reader and restore plan, including legacy archives without
+  `preferences.json`.
+- **1stKissNovel** reads the chapter list from the book page first, follows
+  explicit table-of-contents pagination for long books, and falls back to the
+  AJAX chapters endpoint when the page is blocked or empty.
 - Offline fixture tests for new and reworked sources. See
   [`scraper/SOURCES.md`](scraper/SOURCES.md) for how a source is added or fixed.
 
