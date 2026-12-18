@@ -30,6 +30,7 @@
     <string name="failed_to_restore_cant_access_file">Failed to restore, can\'t access file</string>
     <string name="failed_to_restore_invalid_backup_database">Failed to restore, invalid backup database</string>
     <string name="failed_to_restore_invalid_backup_preferences">Failed to restore, invalid backup settings</string>
+    <string name="failed_to_restore_invalid_backup_files">Failed to restore, could not write backup files</string>
     <string name="database_restored">Database restored</string>
     <string name="web_view_not_available">Web view not available</string>
     <string name="invalid_URL">Invalid URL</string>
