@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import my.noveldoksuha.interactor.LibraryUpdatesInteractions
 import my.noveldokusha.core.Response
@@ -43,6 +45,9 @@ internal class LibraryUpdatesWorker @AssistedInject constructor(
         const val TAG_MANUAL = "LibraryUpdatesManual"
 
         private const val DATA_UPDATE_CATEGORY = "updateCategory"
+        private const val DATA_IS_MANUAL = "isManual"
+
+        private val workMutex = Mutex()
 
         fun createPeriodicRequest(
             updateCategory: LibraryCategory,
@@ -70,18 +75,19 @@ internal class LibraryUpdatesWorker @AssistedInject constructor(
             updateCategory: LibraryCategory
         ): OneTimeWorkRequest {
             val builder = OneTimeWorkRequestBuilder<LibraryUpdatesWorker>()
-            PeriodicWorkRequest.MIN_PERIODIC_FLEX_MILLIS
             return builder
                 .addTag(TAG_MANUAL)
                 .setInitialDelay(0, TimeUnit.SECONDS)
-                .setInputData(createInputData(updateCategory))
+                .setInputData(createInputData(updateCategory, isManual = true))
                 .build()
         }
 
         private fun createInputData(
-            updateCategory: LibraryCategory
+            updateCategory: LibraryCategory,
+            isManual: Boolean = false
         ) = Data.Builder()
             .putString(DATA_UPDATE_CATEGORY, updateCategory.name)
+            .putBoolean(DATA_IS_MANUAL, isManual)
             .build()
     }
 
@@ -89,15 +95,20 @@ internal class LibraryUpdatesWorker @AssistedInject constructor(
         val updateCategory: LibraryCategory =
             inputData.getString(DATA_UPDATE_CATEGORY)?.let(LibraryCategory::valueOf)
                 ?: LibraryCategory.DEFAULT
+        val isManual = inputData.getBoolean(DATA_IS_MANUAL, false)
 
-        Timber.d("LibraryUpdatesWorker: starting $updateCategory")
+        Timber.d("LibraryUpdatesWorker: starting $updateCategory (manual=$isManual)")
 
-        val result = updateLibrary(updateCategory = updateCategory)
-            .onError { Timber.e(it.exception) }
+        // Serialize periodic and manual runs in this process. Overlapping runs used
+        // to fight over the same "Updating library" notification and progress.
+        return workMutex.withLock {
+            val result = updateLibrary(updateCategory = updateCategory, isManual = isManual)
+                .onError { Timber.e(it.exception) }
 
-        return when (result) {
-            is Response.Error -> Result.failure()
-            is Response.Success -> Result.success()
+            when (result) {
+                is Response.Error -> Result.failure()
+                is Response.Success -> Result.success()
+            }
         }
     }
 
@@ -106,7 +117,8 @@ internal class LibraryUpdatesWorker @AssistedInject constructor(
      * This function will also show a status notificaton of the update progress.
      */
     private suspend fun updateLibrary(
-        updateCategory: LibraryCategory
+        updateCategory: LibraryCategory,
+        isManual: Boolean,
     ) = tryAsResponse {
         withContext(Dispatchers.Main) {
 
@@ -155,6 +167,11 @@ internal class LibraryUpdatesWorker @AssistedInject constructor(
 
             currentUpdatingNotifyJob.cancel()
             libraryUpdateNotification.closeNotification()
+
+            // A manual refresh deserves an answer even when nothing changed.
+            if (isManual && failedUpdates.value.isEmpty() && newUpdates.value.isEmpty()) {
+                libraryUpdateNotification.showUpToDateNotification()
+            }
         }
     }
 

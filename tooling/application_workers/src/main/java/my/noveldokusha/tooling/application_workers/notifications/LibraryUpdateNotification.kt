@@ -169,6 +169,18 @@ internal class LibraryUpdateNotification @Inject constructor(
                 })
     }
 
+    fun showUpToDateNotification() {
+        notificationsCenter.showNotification(
+            notificationId = notificationId,
+            channelId = channelId,
+            channelName = channelName,
+            importance = NotificationManager.IMPORTANCE_LOW
+        ) {
+            title = context.getString(R.string.library_up_to_date)
+            setAutoCancel(true)
+        }
+    }
+
     fun showFailedNotification(
         books: Set<Book>,
     ) {
