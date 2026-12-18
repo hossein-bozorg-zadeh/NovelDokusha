@@ -43,8 +43,8 @@ android {
 
     defaultConfig {
         applicationId = "my.noveldokusha"
-        versionCode = 22
-        versionName = "2.3.3"
+        versionCode = 23
+        versionName = "2.3.4"
     }
 
     signingConfigs {
