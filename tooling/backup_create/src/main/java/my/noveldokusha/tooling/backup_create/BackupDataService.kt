@@ -16,26 +16,18 @@ import my.noveldoksuha.coreui.states.NotificationsCenter
 import my.noveldoksuha.coreui.states.removeProgressBar
 import my.noveldoksuha.coreui.states.text
 import my.noveldoksuha.coreui.states.title
-import my.noveldoksuha.data.AppRepository
 import my.noveldokusha.core.tryAsResponse
 import my.noveldokusha.core.utils.Extra_Boolean
 import my.noveldokusha.core.utils.Extra_Uri
 import my.noveldokusha.core.utils.isServiceRunning
-import my.noveldokusha.feature.local_database.AppDatabase
-import okhttp3.internal.closeQuietly
 import timber.log.Timber
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 
 @AndroidEntryPoint
 internal class BackupDataService : Service() {
 
     @Inject
-    lateinit var appDatabase: AppDatabase
-
-    @Inject
-    lateinit var appRepository: AppRepository
+    lateinit var backupWriter: BackupWriter
 
     @Inject
     lateinit var notificationsCenter: NotificationsCenter
@@ -47,21 +39,33 @@ internal class BackupDataService : Service() {
     private class IntentData : Intent {
         var uri by Extra_Uri()
         var backupImages by Extra_Boolean()
+        var backupSettings by Extra_Boolean()
 
         constructor(intent: Intent) : super(intent)
-        constructor(ctx: Context, uri: Uri, backupImages: Boolean) : super(
+        constructor(
+            ctx: Context,
+            uri: Uri,
+            backupImages: Boolean,
+            backupSettings: Boolean
+        ) : super(
             ctx,
             BackupDataService::class.java
         ) {
             this.uri = uri
             this.backupImages = backupImages
+            this.backupSettings = backupSettings
         }
     }
 
     companion object {
-        fun start(ctx: Context, uri: Uri, backupImages: Boolean) {
+        fun start(
+            ctx: Context,
+            uri: Uri,
+            backupImages: Boolean,
+            backupSettings: Boolean = true
+        ) {
             if (!isRunning(ctx))
-                ctx.startService(IntentData(ctx, uri, backupImages))
+                ctx.startService(IntentData(ctx, uri, backupImages, backupSettings))
         }
 
         private fun isRunning(context: Context): Boolean =
@@ -95,7 +99,7 @@ internal class BackupDataService : Service() {
 
         job = CoroutineScope(Dispatchers.IO).launch {
             tryAsResponse {
-                backupData(intentData.uri, intentData.backupImages)
+                backupData(intentData.uri, intentData.backupImages, intentData.backupSettings)
             }.onError {
                 Timber.e(it.exception)
             }
@@ -106,15 +110,20 @@ internal class BackupDataService : Service() {
     }
 
     /**
-     * Backup data function. Backups the library and images data given an uri.
-     * An zip file is created with a root file named "database.sqlite3" and
-     * an optional "books" folder where all the images will be stored (each subfolder
-     * is a book with its own structure).
+     * Backup data function. Backups the library, settings and optional images
+     * given an uri. A zip file is created with a root file named
+     * "database.sqlite3", a "preferences.json" with app settings and an
+     * optional "books" folder where all the images will be stored (each
+     * subfolder is a book with its own structure).
      *
      * This function assumes the WRITE_EXTERNAL_STORAGE permission is granted.
      * This function will also show a status notificaton of the backup progress.
      */
-    private suspend fun backupData(uri: Uri, backupImages: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun backupData(
+        uri: Uri,
+        backupImages: Boolean,
+        backupSettings: Boolean
+    ) = withContext(Dispatchers.IO) {
 
         notificationsCenter.showNotification(
             notificationId = notificationId,
@@ -126,49 +135,39 @@ internal class BackupDataService : Service() {
             setProgress(100, 0, true)
         }
 
-        contentResolver.openOutputStream(uri)?.use { outputStream ->
-            val zip = ZipOutputStream(outputStream)
-
+        val outputStream = contentResolver.openOutputStream(uri)
+        if (outputStream == null) {
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
             ) {
-                text = getString(R.string.copying_database)
+                removeProgressBar()
+                text = getString(R.string.failed_to_make_backup)
             }
+            return@withContext
+        }
 
-            // Save database
-            run {
-                val entry = ZipEntry("database.sqlite3")
-                val file = this@BackupDataService.getDatabasePath(appDatabase.name)
-                entry.method = ZipOutputStream.DEFLATED
-                file.inputStream().use {
-                    zip.putNextEntry(entry)
-                    it.copyTo(zip)
-                }
-            }
-
-            // Save books extra data (like images)
-            if (backupImages) {
-                notificationsCenter.modifyNotification(
-                    notificationBuilder,
-                    notificationId = notificationId
-                ) {
-                    text = getString(R.string.copying_images)
-                }
-                val basePath = appRepository.settings.folderBooks.toPath().parent
-                appRepository.settings.folderBooks.walkBottomUp().filterNot { it.isDirectory }
-                    .forEach { file ->
-                        val name = basePath.relativize(file.toPath()).toString()
-                        val entry = ZipEntry(name)
-                        entry.method = ZipOutputStream.DEFLATED
-                        file.inputStream().use {
-                            zip.putNextEntry(entry)
-                            it.copyTo(zip)
-                        }
+        tryAsResponse {
+            outputStream.use {
+                backupWriter.writeBackup(
+                    outputStream = it,
+                    backupImages = backupImages,
+                    backupSettings = backupSettings,
+                ) { step ->
+                    val textRes = when (step) {
+                        BackupWriter.Step.DATABASE -> R.string.copying_database
+                        BackupWriter.Step.PREFERENCES -> R.string.copying_settings
+                        BackupWriter.Step.IMAGES -> R.string.copying_images
                     }
+                    notificationsCenter.modifyNotification(
+                        notificationBuilder,
+                        notificationId = notificationId
+                    ) {
+                        text = getString(textRes)
+                    }
+                }
             }
-
-            zip.closeQuietly()
+        }.onSuccess {
             notificationsCenter.showNotification(
                 notificationId = "Backup saved success".hashCode(),
                 channelId = channelId,
@@ -176,12 +175,15 @@ internal class BackupDataService : Service() {
             ) {
                 title = getString(R.string.backup_saved)
             }
-        } ?: notificationsCenter.modifyNotification(
-            notificationBuilder,
-            notificationId = notificationId
-        ) {
-            removeProgressBar()
-            text = getString(R.string.failed_to_make_backup)
+        }.onError {
+            Timber.e(it.exception)
+            notificationsCenter.modifyNotification(
+                notificationBuilder,
+                notificationId = notificationId
+            ) {
+                removeProgressBar()
+                text = getString(R.string.failed_to_make_backup)
+            }
         }
     }
 }

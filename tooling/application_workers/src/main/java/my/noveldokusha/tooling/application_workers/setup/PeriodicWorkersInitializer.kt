@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.domain.LibraryCategory
+import my.noveldokusha.tooling.application_workers.AutomaticBackupWorker
 import my.noveldokusha.tooling.application_workers.LibraryUpdatesWorker
 import my.noveldokusha.tooling.application_workers.UpdatesCheckerWorker
 import timber.log.Timber
@@ -57,6 +58,20 @@ class PeriodicWorkersInitializer @Inject constructor(
         )
     }
 
+    private fun startAutomaticBackup(enabled: Boolean, intervalDays: Int) {
+        Timber.d("startAutomaticBackup: called enabled=$enabled intervalDays=$intervalDays")
+        if (!enabled) {
+            workManager.cancelUniqueWork(AutomaticBackupWorker.TAG)
+            return
+        }
+
+        workManager.enqueueUniquePeriodicWork(
+            AutomaticBackupWorker.TAG,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            AutomaticBackupWorker.createPeriodicRequest(intervalDays),
+        )
+    }
+
     fun init() {
         appCoroutineScope.launch {
             appPreferences.GLOBAL_APP_UPDATER_CHECKER_ENABLED
@@ -72,6 +87,15 @@ class PeriodicWorkersInitializer @Inject constructor(
                 appPreferences.GLOBAL_APP_AUTOMATIC_LIBRARY_UPDATES_INTERVAL_HOURS.flow()
             ) { enabled, intervalHours ->
                 startLibraryUpdates(enabled, intervalHours)
+            }.collect()
+        }
+
+        appCoroutineScope.launch {
+            combine(
+                appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_ENABLED.flow(),
+                appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS.flow()
+            ) { enabled, intervalDays ->
+                startAutomaticBackup(enabled, intervalDays)
             }.collect()
         }
     }

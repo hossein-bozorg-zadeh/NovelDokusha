@@ -17,8 +17,17 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import my.noveldokusha.core.LanguageCode
 import my.noveldokusha.core.SharedPreference_Boolean
 import my.noveldokusha.core.SharedPreference_Enum
@@ -29,6 +38,18 @@ import my.noveldokusha.core.SharedPreference_String
 import my.noveldokusha.core.SharedPreference_StringSet
 import javax.inject.Inject
 import javax.inject.Singleton
+
+@Serializable
+internal data class PreferencesBackup(
+    val version: Int,
+    val values: Map<String, PreferenceBackupEntry>,
+)
+
+@Serializable
+internal data class PreferenceBackupEntry(
+    val type: String,
+    val value: JsonElement,
+)
 
 @Singleton
 class AppPreferences @Inject constructor(
@@ -155,6 +176,26 @@ class AppPreferences @Inject constructor(
             override var value by SharedPreference_Int(name, preferences, 24)
         }
 
+    val GLOBAL_APP_AUTOMATIC_BACKUP_ENABLED =
+        object : Preference<Boolean>("GLOBAL_APP_AUTOMATIC_BACKUP_ENABLED") {
+            override var value by SharedPreference_Boolean(name, preferences, false)
+        }
+
+    /**
+     * SAF tree URI of the folder automatic backups are written to. It is
+     * device-local (the persisted permission does not survive a device move),
+     * so it is excluded from preferences backups.
+     */
+    val GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI =
+        object : Preference<String>("GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI") {
+            override var value by SharedPreference_String(name, preferences, "")
+        }
+
+    val GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS =
+        object : Preference<Int>("GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS") {
+            override var value by SharedPreference_Int(name, preferences, 7)
+        }
+
 
     @Deprecated("Removed", level = DeprecationLevel.HIDDEN)
     val LOCAL_SOURCES_URI_DIRECTORIES =
@@ -176,6 +217,104 @@ class AppPreferences @Inject constructor(
         fun flow() = toFlow(name) { value }.flowOn(Dispatchers.IO)
         fun state(scope: CoroutineScope) = toState(
             scope = scope, key = name, mapper = { value }, setter = { value = it }
+        )
+    }
+
+    /**
+     * Serializes the default SharedPreferences to JSON so backups can include
+     * app settings (theme, reader, sorting, update intervals, ...).
+     */
+    fun exportPreferences(): String {
+        val values = preferences.all.mapNotNull { (key, raw) ->
+            if (key in BACKUP_EXCLUDED_KEYS) return@mapNotNull null
+            val entry = when (raw) {
+                is Boolean -> PreferenceBackupEntry(TYPE_BOOLEAN, JsonPrimitive(raw))
+                is Float -> PreferenceBackupEntry(TYPE_FLOAT, JsonPrimitive(raw))
+                is Int -> PreferenceBackupEntry(TYPE_INT, JsonPrimitive(raw))
+                is Long -> PreferenceBackupEntry(TYPE_LONG, JsonPrimitive(raw))
+                is String -> PreferenceBackupEntry(TYPE_STRING, JsonPrimitive(raw))
+                is Set<*> -> PreferenceBackupEntry(
+                    TYPE_STRING_SET,
+                    JsonArray(raw.map { JsonPrimitive(it.toString()) })
+                )
+
+                else -> return@mapNotNull null
+            }
+            key to entry
+        }.toMap()
+
+        return Json.encodeToString(
+            PreferencesBackup(
+                version = BACKUP_VERSION,
+                values = values
+            )
+        )
+    }
+
+    /**
+     * Applies a preferences backup written by [exportPreferences]. All entries
+     * are validated before anything is written. Throws [IllegalArgumentException]
+     * if the payload is malformed or from an unsupported backup version.
+     */
+    fun restorePreferences(json: String) {
+        val backup = Json.decodeFromString<PreferencesBackup>(json)
+        require(backup.version == BACKUP_VERSION) {
+            "Unsupported preferences backup version ${backup.version}"
+        }
+
+        val decoded = backup.values.map { (key, entry) -> key to decodePreference(entry) }
+        val editor = preferences.edit()
+        decoded.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is String -> editor.putString(key, value)
+                is Set<*> -> editor.putStringSet(key, value.map { it.toString() }.toSet())
+            }
+        }
+        editor.apply()
+    }
+
+    private fun decodePreference(entry: PreferenceBackupEntry): Any {
+        val primitive = entry.value as? JsonPrimitive
+        return when (entry.type) {
+            TYPE_BOOLEAN -> primitive?.booleanOrNull
+                ?: throw IllegalArgumentException("Invalid boolean preference")
+            TYPE_FLOAT -> primitive?.floatOrNull
+                ?: throw IllegalArgumentException("Invalid float preference")
+            TYPE_INT -> primitive?.intOrNull
+                ?: throw IllegalArgumentException("Invalid int preference")
+            TYPE_LONG -> primitive?.longOrNull
+                ?: throw IllegalArgumentException("Invalid long preference")
+            TYPE_STRING -> primitive?.content
+                ?: throw IllegalArgumentException("Invalid string preference")
+            TYPE_STRING_SET -> {
+                val array = entry.value as? JsonArray
+                    ?: throw IllegalArgumentException("Invalid string set preference")
+                array.map { element ->
+                    (element as? JsonPrimitive)?.content
+                        ?: throw IllegalArgumentException("Invalid string set entry")
+                }.toSet()
+            }
+
+            else -> throw IllegalArgumentException("Unknown preference type ${entry.type}")
+        }
+    }
+
+    companion object {
+        const val PREFERENCES_BACKUP_FILE_NAME = "preferences.json"
+        private const val BACKUP_VERSION = 1
+        private const val TYPE_BOOLEAN = "boolean"
+        private const val TYPE_FLOAT = "float"
+        private const val TYPE_INT = "int"
+        private const val TYPE_LONG = "long"
+        private const val TYPE_STRING = "string"
+        private const val TYPE_STRING_SET = "stringSet"
+
+        private val BACKUP_EXCLUDED_KEYS = setOf(
+            "GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI",
         )
     }
 

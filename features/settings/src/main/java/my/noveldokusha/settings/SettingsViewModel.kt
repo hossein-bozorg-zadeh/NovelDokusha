@@ -1,6 +1,8 @@
 package my.noveldokusha.settings
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.utils.asMutableStateOf
 import my.noveldokusha.text_translator.domain.TranslationManager
+import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
 
@@ -42,6 +45,10 @@ internal class SettingsViewModel @Inject constructor(
 ) : BaseViewModel() {
 
     private val themeId by appPreferences.THEME_ID.state(viewModelScope)
+
+    private val automaticBackupFolderName = mutableStateOf(
+        resolveBackupFolderName(appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value)
+    )
 
     val state = SettingsScreenState(
         databaseSize = stateHandle.asMutableStateOf("databaseSize") { "" },
@@ -65,6 +72,13 @@ internal class SettingsViewModel @Inject constructor(
             autoUpdateIntervalHours = appPreferences.GLOBAL_APP_AUTOMATIC_LIBRARY_UPDATES_INTERVAL_HOURS.state(
                 viewModelScope
             )
+        ),
+        automaticBackup = SettingsScreenState.AutomaticBackup(
+            enabled = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_ENABLED.state(viewModelScope),
+            intervalDays = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS.state(
+                viewModelScope
+            ),
+            folderName = automaticBackupFolderName,
         )
     )
 
@@ -143,6 +157,49 @@ internal class SettingsViewModel @Inject constructor(
             state.updateAppSetting.checkingForNewVersion.value = false
         }
     }
+
+    fun onAutomaticBackupEnabledChange(enabled: Boolean) {
+        if (enabled && appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value.isBlank()) {
+            toasty.show(R.string.choose_backup_folder_first)
+            return
+        }
+        appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_ENABLED.value = enabled
+    }
+
+    fun onAutomaticBackupIntervalChange(days: Int) {
+        appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS.value = days
+    }
+
+    fun onAutomaticBackupFolderSelected(uri: Uri) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            context.contentResolver.takePersistableUriPermission(uri, flags)
+        } catch (e: SecurityException) {
+            Timber.e(e, "Could not persist backup folder permission")
+            toasty.show(R.string.failed_to_select_backup_folder)
+            return
+        }
+
+        val previous = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value
+        if (previous.isNotBlank() && previous != uri.toString()) {
+            runCatching {
+                context.contentResolver.releasePersistableUriPermission(Uri.parse(previous), flags)
+            }
+        }
+
+        appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value = uri.toString()
+        state.automaticBackup.folderName.value = resolveBackupFolderName(uri.toString())
+    }
+}
+
+private fun resolveBackupFolderName(uriString: String): String {
+    if (uriString.isBlank()) return ""
+    val decoded = Uri.decode(uriString)
+    val tree = decoded.substringAfter("/tree/", decoded)
+    return tree
+        .substringAfterLast(':')
+        .substringAfterLast('/')
+        .ifBlank { tree }
 }
 
 private suspend fun getFolderSizeBytes(file: File): Long = withContext(Dispatchers.IO) {

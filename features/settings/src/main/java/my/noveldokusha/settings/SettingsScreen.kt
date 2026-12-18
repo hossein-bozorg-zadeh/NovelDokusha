@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import my.noveldoksuha.coreui.components.CollapsibleDivider
 import my.noveldokusha.navigation.NavigationRouteViewModel
 import my.noveldokusha.tooling.backup_create.onBackupCreate
+import my.noveldokusha.tooling.backup_create.rememberAutomaticBackupFolderPicker
 import my.noveldokusha.tooling.backup_restore.onBackupRestore
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +28,9 @@ fun SettingsScreen(
 ) {
     val viewModel: SettingsViewModel = viewModel()
     val context = LocalContext.current
+    val onSelectBackupFolder = rememberAutomaticBackupFolderPicker { uri ->
+        viewModel.onAutomaticBackupFolderSelected(uri)
+    }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
         snapAnimationSpec = null,
@@ -65,6 +69,9 @@ fun SettingsScreen(
                 },
                 onBackupData = onBackupCreate(),
                 onRestoreData = onBackupRestore(),
+                onAutomaticBackupEnabledChange = viewModel::onAutomaticBackupEnabledChange,
+                onAutomaticBackupIntervalChange = viewModel::onAutomaticBackupIntervalChange,
+                onSelectBackupFolder = onSelectBackupFolder,
                 onDownloadTranslationModel = viewModel::downloadTranslationModel,
                 onRemoveTranslationModel = viewModel::removeTranslationModel,
                 onCheckForUpdatesManual = viewModel::onCheckForUpdatesManual,

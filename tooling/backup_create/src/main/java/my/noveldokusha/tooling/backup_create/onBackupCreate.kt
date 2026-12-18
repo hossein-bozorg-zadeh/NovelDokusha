@@ -34,6 +34,7 @@ fun onBackupCreate(): () -> Unit {
     val context = LocalContext.current
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var saveImages by rememberSaveable { mutableStateOf(false) }
+    var saveSettings by rememberSaveable { mutableStateOf(true) }
 
     /**
      * Steps:
@@ -47,7 +48,8 @@ fun onBackupCreate(): () -> Unit {
             if (it != null) BackupDataService.start(
                 ctx = context,
                 uri = it,
-                backupImages = saveImages
+                backupImages = saveImages,
+                backupSettings = saveSettings
             )
         }
     )
@@ -76,6 +78,25 @@ fun onBackupCreate(): () -> Unit {
                         )
                         Text(
                             text = stringResource(R.string.save_images),
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .weight(1f)
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .clickable { saveSettings = !saveSettings }
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Checkbox(
+                            checked = saveSettings,
+                            onCheckedChange = null
+                        )
+                        Text(
+                            text = stringResource(R.string.save_settings),
                             modifier = Modifier
                                 .padding(start = 8.dp)
                                 .weight(1f)

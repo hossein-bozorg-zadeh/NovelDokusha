@@ -45,6 +45,9 @@ internal fun SettingsScreenBody(
     onCheckSources: () -> Unit,
     onBackupData: () -> Unit,
     onRestoreData: () -> Unit,
+    onAutomaticBackupEnabledChange: (Boolean) -> Unit,
+    onAutomaticBackupIntervalChange: (Int) -> Unit,
+    onSelectBackupFolder: () -> Unit,
     onDownloadTranslationModel: (lang: String) -> Unit,
     onRemoveTranslationModel: (lang: String) -> Unit,
     onCheckForUpdatesManual: () -> Unit,
@@ -69,8 +72,12 @@ internal fun SettingsScreenBody(
         SettingsSources(onCheckSources = onCheckSources)
         HorizontalDivider()
         SettingsBackup(
+            automaticBackup = state.automaticBackup,
             onBackupData = onBackupData,
-            onRestoreData = onRestoreData
+            onRestoreData = onRestoreData,
+            onAutomaticBackupEnabledChange = onAutomaticBackupEnabledChange,
+            onAutomaticBackupIntervalChange = onAutomaticBackupIntervalChange,
+            onSelectBackupFolder = onSelectBackupFolder,
         )
         if (state.isTranslationSettingsVisible.value) {
             HorizontalDivider()
@@ -131,7 +138,12 @@ private fun Preview() {
                     libraryAutoUpdate = SettingsScreenState.LibraryAutoUpdate(
                         autoUpdateEnabled = remember { mutableStateOf(true) },
                         autoUpdateIntervalHours = remember { mutableIntStateOf(24) },
-                    )
+                    ),
+                    automaticBackup = SettingsScreenState.AutomaticBackup(
+                        enabled = remember { mutableStateOf(false) },
+                        intervalDays = remember { mutableIntStateOf(7) },
+                        folderName = remember { mutableStateOf("Backups") },
+                    ),
                 ),
                 onFollowSystem = { },
                 onThemeSelected = { },
@@ -140,6 +152,9 @@ private fun Preview() {
                 onCheckSources = { },
                 onBackupData = { },
                 onRestoreData = { },
+                onAutomaticBackupEnabledChange = { },
+                onAutomaticBackupIntervalChange = { },
+                onSelectBackupFolder = { },
                 onDownloadTranslationModel = { },
                 onRemoveTranslationModel = { },
                 onCheckForUpdatesManual = { },

@@ -29,6 +29,7 @@
     <string name="failed_to_make_backup">Failed to make backup</string>
     <string name="failed_to_restore_cant_access_file">Failed to restore, can\'t access file</string>
     <string name="failed_to_restore_invalid_backup_database">Failed to restore, invalid backup database</string>
+    <string name="failed_to_restore_invalid_backup_preferences">Failed to restore, invalid backup settings</string>
     <string name="database_restored">Database restored</string>
     <string name="web_view_not_available">Web view not available</string>
     <string name="invalid_URL">Invalid URL</string>
@@ -90,6 +91,15 @@
     <string name="updating_book_info">Updating book info</string>
     <string name="backup_options">Backup options</string>
     <string name="save_images">Save images</string>
+    <string name="save_settings">Save settings</string>
+    <string name="automatic_backup">Automatic backup</string>
+    <string name="automatic_backup_description">Backs up your library and settings to a chosen folder</string>
+    <string name="backup_folder">Backup folder</string>
+    <string name="no_backup_folder_selected">No folder selected</string>
+    <string name="backup_interval_daily">Daily</string>
+    <string name="backup_interval_weekly">Weekly</string>
+    <string name="choose_backup_folder_first">Choose a backup folder first</string>
+    <string name="failed_to_select_backup_folder">Could not access that folder</string>
     <string name="settings_translations_models_main_description">Download the desired languages models to translate novels on the fly</string>
     <string name="settings_title_translation_models">Live translation models</string>
     <string name="translating_from_lang_a_to_lang_b">Translating from %1$s to %2$s</string>
@@ -99,6 +109,7 @@
     <string name="live_translation">Live translation</string>
     <string name="creating_backup">Creating backup</string>
     <string name="copying_database">Copying database</string>
+    <string name="copying_settings">Copying settings</string>
     <string name="copying_images">Copying images</string>
     <string name="loading_database">Loading database</string>
     <string name="adding_books">Adding books</string>
@@ -180,6 +191,9 @@
     <string name="notification_channel_name_new_chapters">New chapters</string>
     <string name="notification_channel_name_failed_updates">Failed updates</string>
     <string name="notification_channel_name_backup">Backup</string>
+    <string name="notification_channel_name_automatic_backup">Automatic backup</string>
+    <string name="automatic_backup_saved">Automatic backup saved</string>
+    <string name="automatic_backup_failed">Failed to make automatic backup</string>
     <string name="notification_channel_name_import_epub">Import EPUB</string>
     <string name="notification_channel_name_restore_backup">Restore backup</string>
     <string name="notification_channel_name_app_updates_checker">Updates checker</string>

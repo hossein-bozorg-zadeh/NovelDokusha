@@ -25,6 +25,7 @@ import my.noveldoksuha.data.DownloaderRepository
 import my.noveldoksuha.data.LibraryBooksRepository
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.AppFileResolver
+import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.tryAsResponse
 import my.noveldokusha.core.utils.Extra_Uri
 import my.noveldokusha.core.utils.isServiceRunning
@@ -48,6 +49,9 @@ class RestoreDataService : Service() {
 
     @Inject
     lateinit var appFileResolver: AppFileResolver
+
+    @Inject
+    lateinit var appPreferences: AppPreferences
 
     @Inject
     lateinit var notificationsCenter: NotificationsCenter
@@ -121,10 +125,11 @@ class RestoreDataService : Service() {
     }
 
     /**
-     * Restore data function. Restores the library and images data given an uri.
-     * The uri must point to a zip file where there must be a root file
-     * "database.sqlite3" and an optional "books" folder where all the images
-     * are stored (each subfolder is a book with its own structure).
+     * Restore data function. Restores the library, settings and images data
+     * given an uri. The uri must point to a zip file where there must be a
+     * root file "database.sqlite3", an optional "preferences.json" and an
+     * optional "books" folder where all the images are stored (each subfolder
+     * is a book with its own structure).
      *
      * This function assumes the READ_EXTERNAL_STORAGE permission is granted.
      * This function will also show a status notificaton of the restoration progress.
@@ -243,6 +248,22 @@ class RestoreDataService : Service() {
             }
         }
 
+        suspend fun mergePreferences(json: String) {
+            tryAsResponse {
+                appPreferences.restorePreferences(json)
+            }.onError {
+                Timber.e(it.exception)
+                notificationsCenter.showNotification(
+                    channelName = channelName,
+                    channelId = channelId,
+                    notificationId = "Backup restore failure - invalid preferences".hashCode()
+                ) {
+                    removeProgressBar()
+                    text = getString(R.string.failed_to_restore_invalid_backup_preferences)
+                }
+            }
+        }
+
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId
@@ -251,6 +272,9 @@ class RestoreDataService : Service() {
         }
         for ((entry, file) in zipSequence) when {
             entry.name == "database.sqlite3" -> mergeToDatabase(file.inputStream())
+            entry.name == AppPreferences.PREFERENCES_BACKUP_FILE_NAME ->
+                mergePreferences(String(file, Charsets.UTF_8))
+
             entry.name.startsWith("books/") -> mergeToBookFolder(entry, file.inputStream())
         }
 
