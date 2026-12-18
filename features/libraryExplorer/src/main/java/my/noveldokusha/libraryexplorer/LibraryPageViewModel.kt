@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import my.noveldoksuha.coreui.BaseViewModel
 import my.noveldoksuha.data.AppRepository
+import my.noveldoksuha.interactor.WorkersInteractions
 import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.appPreferences.TernaryState
@@ -23,6 +24,7 @@ internal class LibraryPageViewModel @Inject constructor(
     private val appRepository: AppRepository,
     private val preferences: AppPreferences,
     private val toasty: Toasty,
+    private val workersInteractions: WorkersInteractions,
 
 ) : BaseViewModel() {
     var isPullRefreshing by mutableStateOf(false)
@@ -57,9 +59,9 @@ internal class LibraryPageViewModel @Inject constructor(
         }
     }
 
-    @Suppress("UNUSED_PARAMETER")
     fun onLibraryCategoryRefresh(libraryCategory: LibraryCategory) {
         showLoadingSpinner()
         toasty.show(R.string.updating_library_notice)
+        workersInteractions.checkForLibraryUpdates(libraryCategory)
     }
 }
