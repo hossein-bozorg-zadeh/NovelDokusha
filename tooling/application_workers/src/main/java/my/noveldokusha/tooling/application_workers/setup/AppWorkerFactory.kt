@@ -9,9 +9,12 @@ import androidx.work.WorkerParameters
 import my.noveldoksuha.coreui.states.NotificationsCenter
 import my.noveldoksuha.data.AppRemoteRepository
 import my.noveldoksuha.interactor.LibraryUpdatesInteractions
+import my.noveldokusha.core.appPreferences.AppPreferences
+import my.noveldokusha.tooling.application_workers.AutomaticBackupWorker
 import my.noveldokusha.tooling.application_workers.LibraryUpdatesWorker
 import my.noveldokusha.tooling.application_workers.UpdatesCheckerWorker
 import my.noveldokusha.tooling.application_workers.notifications.LibraryUpdateNotification
+import my.noveldokusha.tooling.backup_create.BackupWriter
 import javax.inject.Inject
 
 class AppWorkerFactory @Inject internal constructor(
@@ -19,6 +22,8 @@ class AppWorkerFactory @Inject internal constructor(
     private val notificationsCenter: NotificationsCenter,
     private val libraryUpdateNotification: LibraryUpdateNotification,
     private val libraryUpdatesInteractions: LibraryUpdatesInteractions,
+    private val appPreferences: AppPreferences,
+    private val backupWriter: BackupWriter,
 ) : WorkerFactory() {
     @SuppressLint("LogNotTimber")
     override fun createWorker(
@@ -40,6 +45,13 @@ class AppWorkerFactory @Inject internal constructor(
                 workerParameters = workerParameters,
                 libraryUpdateNotification = libraryUpdateNotification,
                 libraryUpdatesInteractions = libraryUpdatesInteractions,
+            )
+            AutomaticBackupWorker::class.java.name -> AutomaticBackupWorker(
+                context = appContext,
+                workerParameters = workerParameters,
+                appPreferences = appPreferences,
+                backupWriter = backupWriter,
+                notificationsCenter = notificationsCenter,
             )
             else -> null
         }

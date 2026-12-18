@@ -98,6 +98,12 @@
     <string name="no_backup_folder_selected">No folder selected</string>
     <string name="backup_interval_daily">Daily</string>
     <string name="backup_interval_weekly">Weekly</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_now_description">Save a backup to the automatic backup folder now</string>
+    <string name="backup_include_images">Include images</string>
+    <string name="backup_include_images_description">Also back up book covers and downloaded images</string>
+    <string name="backup_retention">Backups to keep</string>
+    <string name="backup_retention_count">%1$d backups</string>
     <string name="choose_backup_folder_first">Choose a backup folder first</string>
     <string name="failed_to_select_backup_folder">Could not access that folder</string>
     <string name="settings_translations_models_main_description">Download the desired languages models to translate novels on the fly</string>

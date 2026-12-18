@@ -21,10 +21,12 @@ import my.noveldoksuha.coreui.mappers.toTheme
 import my.noveldoksuha.coreui.theme.Themes
 import my.noveldoksuha.data.AppRemoteRepository
 import my.noveldoksuha.data.AppRepository
+import my.noveldoksuha.interactor.WorkersInteractions
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.AppFileResolver
 import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
+import my.noveldokusha.core.backup.AutomaticBackupPolicy
 import my.noveldokusha.core.utils.asMutableStateOf
 import my.noveldokusha.text_translator.domain.TranslationManager
 import timber.log.Timber
@@ -42,6 +44,7 @@ internal class SettingsViewModel @Inject constructor(
     private val appFileResolver: AppFileResolver,
     private val appRemoteRepository: AppRemoteRepository,
     private val toasty: Toasty,
+    private val workersInteractions: WorkersInteractions,
 ) : BaseViewModel() {
 
     private val themeId by appPreferences.THEME_ID.state(viewModelScope)
@@ -79,6 +82,12 @@ internal class SettingsViewModel @Inject constructor(
                 viewModelScope
             ),
             folderName = automaticBackupFolderName,
+            includeImages = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_INCLUDE_IMAGES.state(
+                viewModelScope
+            ),
+            retention = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_RETENTION.state(
+                viewModelScope
+            ),
         )
     )
 
@@ -168,6 +177,24 @@ internal class SettingsViewModel @Inject constructor(
 
     fun onAutomaticBackupIntervalChange(days: Int) {
         appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS.value = days
+    }
+
+    fun onAutomaticBackupIncludeImagesChange(includeImages: Boolean) {
+        appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_INCLUDE_IMAGES.value = includeImages
+    }
+
+    fun onAutomaticBackupRetentionChange(retention: Int) {
+        appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_RETENTION.value =
+            retention.coerceAtLeast(AutomaticBackupPolicy.MIN_RETENTION)
+    }
+
+    fun onBackupNow() {
+        if (appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value.isBlank()) {
+            toasty.show(R.string.choose_backup_folder_first)
+            return
+        }
+        workersInteractions.runBackupNow()
+        toasty.show(R.string.creating_backup)
     }
 
     fun onAutomaticBackupFolderSelected(uri: Uri) {

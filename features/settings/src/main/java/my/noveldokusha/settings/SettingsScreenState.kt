@@ -34,5 +34,7 @@ data class SettingsScreenState(
         val enabled: MutableState<Boolean>,
         val intervalDays: MutableState<Int>,
         val folderName: MutableState<String>,
+        val includeImages: MutableState<Boolean>,
+        val retention: MutableState<Int>,
     )
 }

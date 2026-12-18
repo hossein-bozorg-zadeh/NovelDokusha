@@ -28,6 +28,7 @@ import my.noveldokusha.core.SharedPreference_Int
 import my.noveldokusha.core.SharedPreference_Serializable
 import my.noveldokusha.core.SharedPreference_String
 import my.noveldokusha.core.SharedPreference_StringSet
+import my.noveldokusha.core.backup.AutomaticBackupPolicy
 import my.noveldokusha.core.backup.BackupArchive
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -175,6 +176,20 @@ class AppPreferences @Inject constructor(
     val GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS =
         object : Preference<Int>("GLOBAL_APP_AUTOMATIC_BACKUP_INTERVAL_DAYS") {
             override var value by SharedPreference_Int(name, preferences, 7)
+        }
+
+    val GLOBAL_APP_AUTOMATIC_BACKUP_INCLUDE_IMAGES =
+        object : Preference<Boolean>("GLOBAL_APP_AUTOMATIC_BACKUP_INCLUDE_IMAGES") {
+            override var value by SharedPreference_Boolean(name, preferences, false)
+        }
+
+    val GLOBAL_APP_AUTOMATIC_BACKUP_RETENTION =
+        object : Preference<Int>("GLOBAL_APP_AUTOMATIC_BACKUP_RETENTION") {
+            override var value by SharedPreference_Int(
+                name,
+                preferences,
+                AutomaticBackupPolicy.DEFAULT_RETENTION,
+            )
         }
 
 

@@ -19,4 +19,12 @@ internal class AppWorkersInteractions @Inject constructor(
             LibraryUpdatesWorker.createManualRequest(updateCategory = libraryCategory)
         ).enqueue()
     }
+
+    override fun runBackupNow() {
+        workManager.beginUniqueWork(
+            AutomaticBackupWorker.TAG_NOW,
+            ExistingWorkPolicy.KEEP,
+            AutomaticBackupWorker.createImmediateRequest()
+        ).enqueue()
+    }
 }

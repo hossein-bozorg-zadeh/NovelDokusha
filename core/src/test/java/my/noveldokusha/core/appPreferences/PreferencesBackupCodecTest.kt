@@ -16,6 +16,8 @@ class PreferencesBackupCodecTest {
             "GLOBAL_APP_AUTOMATIC_LIBRARY_UPDATES_INTERVAL_HOURS" to 24,
             "LONG_VALUE" to 1700000000000L,
             "SOURCES_LANGUAGES" to setOf("en", "ja"),
+            "GLOBAL_APP_AUTOMATIC_BACKUP_INCLUDE_IMAGES" to true,
+            "GLOBAL_APP_AUTOMATIC_BACKUP_RETENTION" to 5,
             "GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI" to "content://device-local",
         )
 

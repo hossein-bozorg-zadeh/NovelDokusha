@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoMode
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Timer
@@ -34,8 +36,11 @@ internal fun SettingsBackup(
     automaticBackup: SettingsScreenState.AutomaticBackup,
     onBackupData: () -> Unit = {},
     onRestoreData: () -> Unit = {},
+    onBackupNow: () -> Unit = {},
     onAutomaticBackupEnabledChange: (Boolean) -> Unit = {},
     onAutomaticBackupIntervalChange: (Int) -> Unit = {},
+    onAutomaticBackupIncludeImagesChange: (Boolean) -> Unit = {},
+    onAutomaticBackupRetentionChange: (Int) -> Unit = {},
     onSelectBackupFolder: () -> Unit = {},
 ) {
     Column {
@@ -103,6 +108,35 @@ internal fun SettingsBackup(
             }
         )
         ListItem(
+            modifier = Modifier.clickable {
+                onAutomaticBackupIncludeImagesChange(!automaticBackup.includeImages.value)
+            },
+            headlineContent = {
+                Text(text = stringResource(R.string.backup_include_images))
+            },
+            supportingContent = {
+                Text(text = stringResource(R.string.backup_include_images_description))
+            },
+            leadingContent = {
+                Icon(
+                    Icons.Outlined.Image,
+                    null,
+                    tint = MaterialTheme.colorScheme.onPrimary
+                )
+            },
+            trailingContent = {
+                Switch(
+                    checked = automaticBackup.includeImages.value,
+                    onCheckedChange = onAutomaticBackupIncludeImagesChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ColorAccent,
+                        checkedBorderColor = MaterialTheme.colorScheme.onPrimary,
+                        uncheckedBorderColor = MaterialTheme.colorScheme.onPrimary,
+                    )
+                )
+            }
+        )
+        ListItem(
             modifier = Modifier.clickable { onSelectBackupFolder() },
             headlineContent = {
                 Text(text = stringResource(R.string.backup_folder))
@@ -116,6 +150,22 @@ internal fun SettingsBackup(
             leadingContent = {
                 Icon(
                     Icons.Outlined.Folder,
+                    null,
+                    tint = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+        )
+        ListItem(
+            modifier = Modifier.clickable { onBackupNow() },
+            headlineContent = {
+                Text(text = stringResource(R.string.backup_now))
+            },
+            supportingContent = {
+                Text(text = stringResource(R.string.backup_now_description))
+            },
+            leadingContent = {
+                Icon(
+                    Icons.Outlined.Save,
                     null,
                     tint = MaterialTheme.colorScheme.onPrimary
                 )
@@ -137,6 +187,27 @@ internal fun SettingsBackup(
                 Icon(Icons.Outlined.Timer, null, tint = MaterialTheme.colorScheme.onPrimary)
             }
         )
+        ListItem(
+            headlineContent = {
+                Text(text = stringResource(R.string.backup_retention))
+            },
+            supportingContent = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    backupRetentionOptions.forEach { count ->
+                        FilterChip(
+                            selected = count == automaticBackup.retention.value,
+                            onClick = { onAutomaticBackupRetentionChange(count) },
+                            label = {
+                                Text(text = stringResource(R.string.backup_retention_count, count))
+                            }
+                        )
+                    }
+                }
+            },
+            leadingContent = {
+                Icon(Icons.Outlined.History, null, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        )
     }
 }
 
@@ -144,6 +215,8 @@ internal val backupIntervals = listOf(
     BackupInterval(days = 1, nameRes = R.string.backup_interval_daily),
     BackupInterval(days = 7, nameRes = R.string.backup_interval_weekly),
 )
+
+internal val backupRetentionOptions = listOf(3, 5, 10)
 
 internal data class BackupInterval(
     val days: Int,
