@@ -26,16 +26,14 @@ import my.noveldoksuha.data.LibraryBooksRepository
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.AppFileResolver
 import my.noveldokusha.core.appPreferences.AppPreferences
+import my.noveldokusha.core.backup.BackupArchive
 import my.noveldokusha.core.tryAsResponse
 import my.noveldokusha.core.utils.Extra_Uri
 import my.noveldokusha.core.utils.isServiceRunning
 import my.noveldokusha.feature.local_database.AppDatabase
-import okhttp3.internal.closeQuietly
 import timber.log.Timber
 import java.io.File
 import java.io.InputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -157,11 +155,7 @@ class RestoreDataService : Service() {
             return@withContext
         }
 
-        val zipSequence = ZipInputStream(inputStream).let { zipStream ->
-            generateSequence { zipStream.nextEntry }
-                .filterNot { it.isDirectory }
-                .associateWith { zipStream.readBytes() }
-        }
+        val entries = BackupArchive.read(inputStream)
 
 
         suspend fun mergeToDatabase(inputStream: InputStream) {
@@ -238,8 +232,8 @@ class RestoreDataService : Service() {
             }
         }
 
-        fun mergeToBookFolder(entry: ZipEntry, inputStream: InputStream) {
-            val file = File(appRepository.settings.folderBooks.parentFile, entry.name)
+        fun mergeToBookFolder(entryName: String, inputStream: InputStream) {
+            val file = File(appRepository.settings.folderBooks.parentFile, entryName)
             if (file.isDirectory) return
             file.parentFile?.mkdirs()
             if (file.parentFile?.exists() != true) return
@@ -270,15 +264,17 @@ class RestoreDataService : Service() {
         ) {
             text = getString(R.string.adding_images)
         }
-        for ((entry, file) in zipSequence) when {
-            entry.name == "database.sqlite3" -> mergeToDatabase(file.inputStream())
-            entry.name == AppPreferences.PREFERENCES_BACKUP_FILE_NAME ->
-                mergePreferences(String(file, Charsets.UTF_8))
+        for (entry in entries) when {
+            entry.name == BackupArchive.DATABASE_FILE_NAME ->
+                mergeToDatabase(entry.bytes.inputStream())
 
-            entry.name.startsWith("books/") -> mergeToBookFolder(entry, file.inputStream())
+            entry.name == AppPreferences.PREFERENCES_BACKUP_FILE_NAME ->
+                mergePreferences(String(entry.bytes, Charsets.UTF_8))
+
+            entry.name.startsWith(BackupArchive.BOOKS_PREFIX) ->
+                mergeToBookFolder(entry.name, entry.bytes.inputStream())
         }
 
-        inputStream.closeQuietly()
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId

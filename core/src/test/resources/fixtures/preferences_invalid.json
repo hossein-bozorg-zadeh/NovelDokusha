@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "values": {
+    "THEME_ID": {
+      "type": "string",
+      "value": "Dark"
+    },
+    "READER_FONT_SIZE": {
+      "type": "float",
+      "value": "not-a-number"
+    }
+  }
+}

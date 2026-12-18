@@ -19,4 +19,5 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.preference.ktx)
+    testImplementation(libs.test.junit)
 }

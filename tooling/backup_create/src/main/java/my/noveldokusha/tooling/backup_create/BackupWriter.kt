@@ -6,10 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.noveldoksuha.data.AppRepository
 import my.noveldokusha.core.appPreferences.AppPreferences
+import my.noveldokusha.core.backup.BackupArchive
 import my.noveldokusha.feature.local_database.AppDatabase
 import java.io.OutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 
 /**
@@ -40,49 +39,34 @@ class BackupWriter @Inject constructor(
         backupSettings: Boolean = true,
         onStep: (Step) -> Unit = {},
     ) = withContext(Dispatchers.IO) {
-        val zip = ZipOutputStream(outputStream)
-
-        onStep(Step.DATABASE)
-        zip.putNextEntry(ZipEntry(DATABASE_FILE_NAME).apply {
-            method = ZipOutputStream.DEFLATED
-        })
-        context.getDatabasePath(appDatabase.name).inputStream().use {
-            it.copyTo(zip)
-        }
-        zip.closeEntry()
-
-        if (backupSettings) {
-            onStep(Step.PREFERENCES)
-            zip.putNextEntry(ZipEntry(AppPreferences.PREFERENCES_BACKUP_FILE_NAME).apply {
-                method = ZipOutputStream.DEFLATED
-            })
-            zip.write(appPreferences.exportPreferences().toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
-        }
-
-        if (backupImages) {
-            onStep(Step.IMAGES)
+        val books: Sequence<BackupZipEntry>? = if (backupImages) {
             val booksFolder = appRepository.settings.folderBooks
             if (booksFolder.isDirectory) {
                 val basePath = booksFolder.toPath().parent
                 booksFolder.walkBottomUp()
                     .filter { it.isFile }
-                    .forEach { file ->
-                        val name = basePath.relativize(file.toPath()).toString()
-                        zip.putNextEntry(ZipEntry(name).apply {
-                            method = ZipOutputStream.DEFLATED
-                        })
-                        file.inputStream().use { it.copyTo(zip) }
-                        zip.closeEntry()
+                    .map { file ->
+                        BackupZipEntry(basePath.relativize(file.toPath()).toString()) {
+                            file.inputStream()
+                        }
                     }
+            } else {
+                emptySequence()
             }
+        } else {
+            null
         }
 
-        zip.finish()
-        zip.flush()
+        BackupZipWriter.write(
+            outputStream = outputStream,
+            openDatabase = { context.getDatabasePath(appDatabase.name).inputStream() },
+            preferencesJson = if (backupSettings) appPreferences.exportPreferences() else null,
+            books = books,
+            onStep = onStep,
+        )
     }
 
     companion object {
-        const val DATABASE_FILE_NAME = "database.sqlite3"
+        const val DATABASE_FILE_NAME = BackupArchive.DATABASE_FILE_NAME
     }
 }

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "values": {
+    "THEME_ID": {
+      "type": "string",
+      "value": "Dark"
+    },
+    "THEME_FOLLOW_SYSTEM": {
+      "type": "boolean",
+      "value": true
+    },
+    "READER_FONT_SIZE": {
+      "type": "float",
+      "value": 16.5
+    },
+    "GLOBAL_APP_AUTOMATIC_LIBRARY_UPDATES_INTERVAL_HOURS": {
+      "type": "int",
+      "value": 24
+    },
+    "READER_TEXT_TO_SPEECH_VOICE_ID": {
+      "type": "long",
+      "value": 1700000000000
+    },
+    "SOURCES_LANGUAGES": {
+      "type": "stringSet",
+      "value": ["en", "ja"]
+    },
+    "GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI": {
+      "type": "string",
+      "value": "content://com.android.externalstorage.documents/tree/primary%3ABackups"
+    }
+  }
+}
