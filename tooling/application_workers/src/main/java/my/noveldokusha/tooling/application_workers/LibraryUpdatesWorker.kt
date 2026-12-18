@@ -40,7 +40,8 @@ internal class LibraryUpdatesWorker @AssistedInject constructor(
 
     companion object {
 
-        // TODO: solve when both are run at the same time (notifications will get weird)
+        // Periodic and manual runs are serialized by [workMutex] in doWork(), so
+        // they cannot fight over the shared progress notification.
         const val TAG = "LibraryUpdates"
         const val TAG_MANUAL = "LibraryUpdatesManual"
 
