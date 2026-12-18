@@ -1,5 +1,6 @@
 package my.noveldokusha.libraryexplorer
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,6 +40,14 @@ import my.noveldoksuha.coreui.theme.colorApp
 import my.noveldokusha.core.domain.LibraryCategory
 import my.noveldokusha.feature.local_database.BookWithContext
 
+internal enum class LibraryTab(
+    val category: LibraryCategory,
+    @StringRes val titleRes: Int,
+) {
+    DEFAULT(LibraryCategory.DEFAULT, R.string.library_tab_default),
+    COMPLETED(LibraryCategory.COMPLETED, R.string.completed),
+}
+
 @OptIn(
     ExperimentalFoundationApi::class,
     ExperimentalMaterial3Api::class,
@@ -45,7 +55,7 @@ import my.noveldokusha.feature.local_database.BookWithContext
 )
 @Composable
 internal fun LibraryScreenBody(
-    tabs: List<String>,
+    tabs: List<LibraryTab>,
     innerPadding: PaddingValues,
     topAppBarState: TopAppBarState,
     onBookClick: (BookWithContext) -> Unit,
@@ -64,12 +74,9 @@ internal fun LibraryScreenBody(
     val pullRefreshState = rememberPullRefreshState(
         refreshing = viewModel.isPullRefreshing,
         onRefresh = {
-            viewModel.onLibraryCategoryRefresh(
-                libraryCategory = when (updateCompleted.value) {
-                    0 -> LibraryCategory.DEFAULT
-                    else -> LibraryCategory.COMPLETED
-                }
-            )
+            val category = tabs.getOrNull(updateCompleted.value)?.category
+                ?: LibraryCategory.DEFAULT
+            viewModel.onLibraryCategoryRefresh(category)
         }
     )
 
@@ -93,12 +100,16 @@ internal fun LibraryScreenBody(
                     )
                 },
                 tabs = {
-                    tabs.forEachIndexed { index, text ->
+                    tabs.forEachIndexed { index, tab ->
                         val selected by remember { derivedStateOf { pagerState.currentPage == index } }
-                        val title by remember { derivedStateOf { text } }
                         Tab(
                             selected = selected,
-                            text = { Text(title, color = MaterialTheme.colorScheme.onPrimary) },
+                            text = {
+                                Text(
+                                    stringResource(tab.titleRes),
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            },
                             onClick = { scope.launch { pagerState.animateScrollToPage(index) } }
                         )
                     }
@@ -111,19 +122,9 @@ internal fun LibraryScreenBody(
                 state = pagerState,
                 verticalAlignment = Alignment.Top,
             ) { page ->
-                // TODO: improve + make more generic (use database table?)
-                val showCompleted by remember {
-                    derivedStateOf {
-                        tabs[page] == "Completed"
-                    }
-                }
-                val list: List<BookWithContext> by remember {
-                    derivedStateOf {
-                        when (showCompleted) {
-                            true -> viewModel.listCompleted
-                            else -> viewModel.listReading
-                        }
-                    }
+                val list = when (tabs[page].category) {
+                    LibraryCategory.DEFAULT -> viewModel.listReading
+                    LibraryCategory.COMPLETED -> viewModel.listCompleted
                 }
                 LibraryPageBody(
                     list = list,
