@@ -19,6 +19,8 @@ import my.noveldokusha.scraper.TextExtractor
 import my.noveldokusha.scraper.domain.BookResult
 import my.noveldokusha.scraper.domain.ChapterResult
 import org.jsoup.nodes.Document
+import timber.log.Timber
+import java.io.IOException
 
 class _1stKissNovel(
     private val networkClient: NetworkClient
@@ -53,31 +55,38 @@ class _1stKissNovel(
         }
     }
 
-    // TODO() not working, website blocking calls
     override suspend fun getChapterList(
         bookUrl: String
-    ) = withContext(Dispatchers.Default) {
+    ): Response<List<ChapterResult>> = withContext(Dispatchers.Default) {
         tryConnect {
-            val url = bookUrl
-                .toUrlBuilderSafe()
-                .addPath("ajax", "chapters")
-                .toString()
+            // Prefer the server-rendered table of contents on the book page.
+            // The site often blocks the admin-ajax endpoint, and when it does
+            // not block it both responses use the same chapter markup.
+            val pageChapters = try {
+                parseChapterList(networkClient.get(bookUrl).toDocument())
+            } catch (e: IOException) {
+                Timber.w(e, "Could not load 1stKissNovel chapters from $bookUrl")
+                emptyList()
+            }
 
-            val request = postRequest(url)
+            if (pageChapters.isNotEmpty()) return@tryConnect pageChapters
 
-            networkClient
-                .call(request)
-                .toDocument()
-                .select(".wp-manga-chapter a[href]")
-                .map {
-                    ChapterResult(
-                        title = it.text(),
-                        url = it.attr("href")
-                    )
-                }
-                .reversed()
+            // Built as a string so the JVM unit tests do not need Android's
+            // Uri.Builder (same reason as LightNovelWorld's chapter list).
+            val ajaxUrl = bookUrl.trimEnd('/') + "/ajax/chapters"
+            parseChapterList(networkClient.call(postRequest(ajaxUrl)).toDocument())
         }
     }
+
+    internal fun parseChapterList(doc: Document): List<ChapterResult> =
+        doc.select(".wp-manga-chapter a[href]")
+            .map {
+                ChapterResult(
+                    title = it.text(),
+                    url = it.attr("href")
+                )
+            }
+            .reversed()
 
     override suspend fun getCatalogList(
         index: Int

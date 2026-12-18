@@ -1,5 +1,6 @@
 package my.noveldokusha.scraper
 
+import my.noveldokusha.scraper.sources._1stKissNovel
 import my.noveldokusha.scraper.sources.ScribbleHub
 import my.noveldokusha.scraper.sources.IndoWebnovel
 import my.noveldokusha.scraper.sources.LightNovelWorld
@@ -463,6 +464,47 @@ class SourceParsingTest {
             source.getChapterTitle(doc)
         )
         assertTrue(source.getChapterText(doc).contains("Suatu hari di bulan Maret"))
+    }
+
+    @Test
+    fun `1stkissnovel prefers the chapter list on the book page`() = runBlocking {
+        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
+        val client = TestNetworkClient(fixtureText("1stkissnovel_book.html"))
+
+        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
+
+        assertEquals(
+            listOf("Chapter 1: The Fallen Crown", "Chapter 2: A Silent Oath", "Chapter 3: The Ancient Gate"),
+            chapters.map { it.title }
+        )
+        assertEquals(
+            "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/chapter-1/",
+            chapters[0].url
+        )
+        assertEquals(listOf(bookUrl), client.requestedUrls)
+    }
+
+    @Test
+    fun `1stkissnovel falls back to the ajax chapter endpoint`() = runBlocking {
+        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
+        val client = TestNetworkClient("") { url ->
+            if (url.endsWith("/ajax/chapters")) {
+                fixtureText("1stkissnovel_ajax_chapters.html")
+            } else {
+                "<html><body><div class=\"listing-chapters_wrap\"></div></body></html>"
+            }
+        }
+
+        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
+
+        assertEquals(
+            listOf("Chapter 1: The Fallen Crown", "Chapter 2: A Silent Oath", "Chapter 3: The Ancient Gate"),
+            chapters.map { it.title }
+        )
+        assertEquals(
+            listOf(bookUrl, "${bookUrl}ajax/chapters"),
+            client.requestedUrls
+        )
     }
 
     private fun fixtureText(name: String): String =
