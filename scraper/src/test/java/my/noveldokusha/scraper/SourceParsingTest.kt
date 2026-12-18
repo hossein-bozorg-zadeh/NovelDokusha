@@ -507,6 +507,95 @@ class SourceParsingTest {
         )
     }
 
+    @Test
+    fun `1stkissnovel follows book page pagination and keeps reading order`() = runBlocking {
+        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
+        val page2Url = "${bookUrl}page/2/"
+        val client = TestNetworkClient("") { url ->
+            when (url) {
+                bookUrl -> fixtureText("1stkissnovel_book_paginated_page1.html")
+                page2Url -> fixtureText("1stkissnovel_book_paginated_page2.html")
+                else -> ""
+            }
+        }
+
+        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
+
+        assertEquals(
+            listOf(
+                "Chapter 1: The Fallen Crown",
+                "Chapter 2: A Silent Oath",
+                "Chapter 3: The Ancient Gate",
+                "Chapter 4: Ashes of the Court",
+                "Chapter 5: The Broken Seal",
+            ),
+            chapters.map { it.title }
+        )
+        assertEquals(listOf(bookUrl, page2Url), client.requestedUrls)
+    }
+
+    @Test
+    fun `1stkissnovel resolves relative nextpostslink pagination`() = runBlocking {
+        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
+        val page2Url = "${bookUrl}page/2/"
+        val client = TestNetworkClient("") { url ->
+            when (url) {
+                bookUrl -> """
+                    <html><body>
+                    <ul class="main version-chap">
+                        <li class="wp-manga-chapter">
+                            <a href="${bookUrl}chapter-2/">Chapter 2: A Silent Oath</a>
+                        </li>
+                    </ul>
+                    <div class="wp-pagenavi">
+                        <a class="nextpostslink" href="/novel/the-rise-of-the-demon-king/page/2/">Next</a>
+                    </div>
+                    </body></html>
+                """.trimIndent()
+                page2Url -> """
+                    <html><body>
+                    <ul class="main version-chap">
+                        <li class="wp-manga-chapter">
+                            <a href="${bookUrl}chapter-1/">Chapter 1: The Fallen Crown</a>
+                        </li>
+                    </ul>
+                    </body></html>
+                """.trimIndent()
+                else -> ""
+            }
+        }
+
+        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
+
+        assertEquals(
+            listOf("Chapter 1: The Fallen Crown", "Chapter 2: A Silent Oath"),
+            chapters.map { it.title }
+        )
+        assertEquals(listOf(bookUrl, page2Url), client.requestedUrls)
+    }
+
+    @Test
+    fun `1stkissnovel ignores pagination that points back to the current page`() = runBlocking {
+        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
+        val client = TestNetworkClient("") {
+            """
+            <html><body>
+            <ul class="main version-chap">
+                <li class="wp-manga-chapter">
+                    <a href="https://1stkissnovel.org/novel/the-rise-of-the-demon-king/chapter-1/">Chapter 1: The Fallen Crown</a>
+                </li>
+            </ul>
+            <div class="nav-links"><a class="next page-numbers" href="$bookUrl">Next</a></div>
+            </body></html>
+            """.trimIndent()
+        }
+
+        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
+
+        assertEquals(listOf("Chapter 1: The Fallen Crown"), chapters.map { it.title })
+        assertEquals(listOf(bookUrl), client.requestedUrls)
+    }
+
     private fun fixtureText(name: String): String =
         javaClass.getResourceAsStream("/fixtures/$name")!!
             .bufferedReader()

@@ -21,6 +21,7 @@ import my.noveldokusha.scraper.domain.ChapterResult
 import org.jsoup.nodes.Document
 import timber.log.Timber
 import java.io.IOException
+import java.net.URI
 
 class _1stKissNovel(
     private val networkClient: NetworkClient
@@ -63,7 +64,7 @@ class _1stKissNovel(
             // The site often blocks the admin-ajax endpoint, and when it does
             // not block it both responses use the same chapter markup.
             val pageChapters = try {
-                parseChapterList(networkClient.get(bookUrl).toDocument())
+                loadBookPageChapters(bookUrl)
             } catch (e: IOException) {
                 Timber.w(e, "Could not load 1stKissNovel chapters from $bookUrl")
                 emptyList()
@@ -78,7 +79,38 @@ class _1stKissNovel(
         }
     }
 
-    internal fun parseChapterList(doc: Document): List<ChapterResult> =
+    /**
+     * Reads the book-page TOC and follows explicit pagination links (WordPress
+     * `nav-links` / `wp-pagenavi`) when a long book splits its chapters over
+     * several pages. Pages are collected newest-first and reversed once so the
+     * returned list is always oldest-first, even across page boundaries.
+     */
+    private suspend fun loadBookPageChapters(bookUrl: String): List<ChapterResult> {
+        val newestFirst = mutableListOf<ChapterResult>()
+        val visited = mutableSetOf<String>()
+        var url: String? = bookUrl
+        var page = 0
+        while (url != null && page < MAX_CHAPTER_PAGES) {
+            if (!visited.add(url)) break
+            val doc = networkClient.get(url).toDocument()
+            newestFirst += parseChapterListNewestFirst(doc)
+            url = nextChapterListPageUrl(doc, url)
+            page++
+        }
+        return newestFirst.distinctBy { it.url }.asReversed()
+    }
+
+    internal fun nextChapterListPageUrl(doc: Document, currentUrl: String): String? {
+        val href = nextPageSelectors.firstNotNullOfOrNull { selector ->
+            doc.selectFirst(selector)?.attr("href")?.trim()?.takeIf { it.isNotBlank() }
+        } ?: return null
+        val resolved = runCatching { URI(currentUrl).resolve(href).toString() }.getOrNull()
+            ?: return null
+        if (!resolved.startsWith("http://") && !resolved.startsWith("https://")) return null
+        return resolved.takeIf { it != currentUrl }
+    }
+
+    private fun parseChapterListNewestFirst(doc: Document): List<ChapterResult> =
         doc.select(".wp-manga-chapter a[href]")
             .map {
                 ChapterResult(
@@ -86,7 +118,20 @@ class _1stKissNovel(
                     url = it.attr("href")
                 )
             }
-            .reversed()
+
+    internal fun parseChapterList(doc: Document): List<ChapterResult> =
+        parseChapterListNewestFirst(doc).asReversed()
+
+    private companion object {
+        const val MAX_CHAPTER_PAGES = 100
+        val nextPageSelectors = listOf(
+            "a.next.page-numbers[href]",
+            "a.nextpostslink[href]",
+            ".nav-links a.next[href]",
+            ".pagination a.next[href]",
+            "a.next[href]",
+        )
+    }
 
     override suspend fun getCatalogList(
         index: Int
