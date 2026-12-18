@@ -24,6 +24,8 @@ Additions on top of upstream:
 - Library pull-to-refresh now runs the update worker for the visible tab,
   serializes periodic and manual runs, and reports when the library is
   already up to date.
+- Library backups can include app settings, and automatic backups can run
+  daily or weekly to a chosen folder, keeping the newest three archives.
 - Offline fixture tests for new and reworked sources. See
   [`scraper/SOURCES.md`](scraper/SOURCES.md) for how a source is added or fixed.
 
