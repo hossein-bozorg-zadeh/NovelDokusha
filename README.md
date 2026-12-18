@@ -19,6 +19,11 @@ Additions on top of upstream:
 - **Settings → Sources → Check sources** exercises every remote source
   (catalog, table of contents, first chapter text) and produces a copyable
   report, so a broken selector shows up in the app instead of in the reader.
+- Chapters show download progress per row and report the outcome, and bulk
+  download skips chapters that are already saved.
+- Library pull-to-refresh now runs the update worker for the visible tab,
+  serializes periodic and manual runs, and reports when the library is
+  already up to date.
 - Offline fixture tests for new and reworked sources. See
   [`scraper/SOURCES.md`](scraper/SOURCES.md) for how a source is added or fixed.
 
