@@ -64,26 +64,32 @@ class LightNovelWorld(
     ): Response<List<ChapterResult>> = withContext(Dispatchers.Default) {
         tryConnect {
             val list = mutableListOf<ChapterResult>()
-            val baseChaptersUrl = bookUrl
-                .toUrlBuilderSafe()
-                .addPath("chapters")
+            val seenUrls = mutableSetOf<String>()
+            // Built as a string: Uri.Builder.appendPath mutates the builder and
+            // produced /chapters/page-1/page-2 on the second page. A fresh
+            // builder also cannot be exercised by the JVM unit tests.
+            val chaptersBase = bookUrl.trimEnd('/') + "/chapters"
 
-            for (page in 1..Int.MAX_VALUE) {
-                val urlBuilder = baseChaptersUrl.addPath("page-$page")
+            for (page in 1..MAX_CHAPTER_PAGES) {
+                val pageUrl = "$chaptersBase/page-$page"
 
-                val res = networkClient.get(urlBuilder)
+                val chapters = networkClient.get(pageUrl)
                     .toDocument()
                     .select(".chapter-list > li > a")
-                    .map {
+                    .mapNotNull { link ->
+                        val href = link.attr("href").takeIf { it.isNotBlank() }
+                            ?: return@mapNotNull null
                         ChapterResult(
-                            title = it.attr("title"),
-                            url = baseUrl + it.attr("href").removePrefix("/")
+                            title = link.attr("title"),
+                            url = baseUrl + href.removePrefix("/")
                         )
                     }
 
-                if (res.isEmpty())
-                    break
-                list.addAll(res)
+                // Stop on an empty page, or when the site ignores the page
+                // parameter and keeps serving the same chapters.
+                val newChapters = chapters.filter { seenUrls.add(it.url) }
+                if (newChapters.isEmpty()) break
+                list.addAll(newChapters)
             }
             list
         }
@@ -102,7 +108,6 @@ class LightNovelWorld(
     }
 
 
-    // TODO(): Fix the problem of only seeing the first page of the chapter list
     override suspend fun getCatalogSearch(
         index: Int,
         input: String
@@ -131,4 +136,9 @@ class LightNovelWorld(
                 }
             )
         }
+
+    companion object {
+        /** Safety cap if a site keeps returning new-looking pages forever. */
+        internal const val MAX_CHAPTER_PAGES = 500
+    }
 }

@@ -2,6 +2,7 @@ package my.noveldokusha.scraper
 
 import my.noveldokusha.scraper.sources.ScribbleHub
 import my.noveldokusha.scraper.sources.IndoWebnovel
+import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.ReadNovelFull
 import my.noveldokusha.scraper.sources.NovelUpdates
@@ -401,6 +402,44 @@ class SourceParsingTest {
         assertEquals("Chapter 1", source.getChapterTitle(doc))
         val text = source.getChapterText(doc).orEmpty()
         assertTrue(text.contains("Satou Tarou"))
+    }
+
+    @Test
+    fun `lightnovelworld follows chapter pagination`() = runBlocking {
+        val pageOne = fixtureText("lightnovelworld_chapters.html")
+        val pageTwo = fixtureText("lightnovelworld_chapters_page2.html")
+        val client = TestNetworkClient(pageOne) { url ->
+            if (url.endsWith("/page-2")) pageTwo else pageOne
+        }
+
+        val chapters = (LightNovelWorld(client)
+            .getChapterList("https://www.lightnovelworld.com/novel/the-devil-does-not-need-to-be-defeated")
+            as Response.Success).data
+
+        assertEquals(
+            listOf("Chapter 0", "Chapter 1", "Chapter 2", "Chapter 3"),
+            chapters.map { it.title }
+        )
+        assertEquals(
+            "https://www.lightnovelworld.com/novel/the-devil-does-not-need-to-be-defeated/1349-chapter-1",
+            chapters[1].url
+        )
+        assertTrue(client.requestedUrls.any {
+            it == "https://www.lightnovelworld.com/novel/the-devil-does-not-need-to-be-defeated/chapters/page-2"
+        })
+        assertTrue(client.requestedUrls.none { it.contains("/page-1/page-") })
+    }
+
+    @Test
+    fun `lightnovelworld stops when pagination repeats`() = runBlocking {
+        val client = TestNetworkClient(fixtureText("lightnovelworld_chapters.html"))
+
+        val chapters = (LightNovelWorld(client)
+            .getChapterList("https://www.lightnovelworld.com/novel/the-devil-does-not-need-to-be-defeated")
+            as Response.Success).data
+
+        assertEquals(2, chapters.size)
+        assertEquals(2, client.requestedUrls.size)
     }
 
     @Test
