@@ -38,7 +38,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build and test
-        run: ./gradlew :app:assembleFossDebug :scraper:testDebugUnitTest :networking:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:assembleFossDebug :app:compileFossDebugAndroidTestKotlin :scraper:testDebugUnitTest :networking:testDebugUnitTest --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
