@@ -26,6 +26,10 @@ Additions on top of upstream:
   already up to date.
 - Library backups can include app settings, and automatic backups can run
   daily or weekly to a chosen folder, keeping the newest three archives.
+  JVM tests cover the settings codec and backup archive writer/reader,
+  including legacy archives without `preferences.json`.
+- **1stKissNovel** reads the chapter list from the book page first and falls
+  back to the AJAX chapters endpoint when the page is blocked or empty.
 - Offline fixture tests for new and reworked sources. See
   [`scraper/SOURCES.md`](scraper/SOURCES.md) for how a source is added or fixed.
 
