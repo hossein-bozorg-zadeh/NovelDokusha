@@ -72,6 +72,12 @@ android {
         named("release") {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Release artifacts use the debug key when no signing config is
+            // provided, so fork builds stay installable over earlier debug
+            // releases without a separate keystore.
+            if (signingConfigs.asMap["default"] == null) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

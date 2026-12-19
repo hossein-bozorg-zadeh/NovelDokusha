@@ -24,6 +24,12 @@
 
 -keep public class * extends androidx.lifecycle.ViewModel { *; }
 
+# WorkManager creates InputMergers reflectively from their class name, so the
+# no-arg constructor has to survive R8 full mode.
+-keep class * extends androidx.work.InputMerger {
+    public <init>();
+}
+
 
 
 
