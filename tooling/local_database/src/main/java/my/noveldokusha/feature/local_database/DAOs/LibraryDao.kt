@@ -18,6 +18,9 @@ interface LibraryDao {
     @Query("SELECT * FROM Book WHERE inLibrary == 1")
     suspend fun getAllInLibrary(): List<Book>
 
+    @Query("SELECT * FROM Book WHERE :afterUrl IS NULL OR url > :afterUrl ORDER BY url ASC LIMIT :limit")
+    suspend fun getPage(afterUrl: String?, limit: Int): List<Book>
+
     @Query("SELECT * FROM Book WHERE inLibrary == 1")
     fun booksInLibraryFlow(): Flow<List<Book>>
 

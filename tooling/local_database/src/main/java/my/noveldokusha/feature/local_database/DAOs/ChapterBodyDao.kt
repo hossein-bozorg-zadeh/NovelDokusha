@@ -11,6 +11,9 @@ interface ChapterBodyDao {
     @Query("SELECT * FROM ChapterBody")
     suspend fun getAll(): List<ChapterBody>
 
+    @Query("SELECT * FROM ChapterBody WHERE :afterUrl IS NULL OR url > :afterUrl ORDER BY url ASC LIMIT :limit")
+    suspend fun getPage(afterUrl: String?, limit: Int): List<ChapterBody>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReplace(chapterBody: ChapterBody)
 

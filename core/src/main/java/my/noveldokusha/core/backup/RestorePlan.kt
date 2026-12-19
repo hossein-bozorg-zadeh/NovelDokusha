@@ -3,45 +3,44 @@ package my.noveldokusha.core.backup
 import my.noveldokusha.core.appPreferences.PreferencesBackupCodec
 
 /**
- * The contents of a backup archive split into restore targets and validated
- * before any database, preference or file write happens. In particular,
- * invalid settings are rejected before the database is restored so the user
- * never sees a "Backup restored" result for an archive that is going to fail
- * on its preferences.
+ * What a validated backup archive will restore: settings and the book entries
+ * to copy. The database and book image bytes are streamed from the archive
+ * during restore instead of being held in memory.
  */
 class RestorePlan private constructor(
-    val database: ByteArray,
     val preferencesJson: String?,
-    val books: List<BookFile>,
+    val bookEntries: List<String>,
 ) {
-    class BookFile(val name: String, val bytes: ByteArray)
-
     companion object {
-        fun from(entries: List<BackupArchive.Entry>): RestorePlan {
-            val database = entries.firstOrNull { it.name == BackupArchive.DATABASE_FILE_NAME }
-                ?: throw InvalidBackupArchiveException.MissingDatabase()
+        fun from(metadata: BackupArchive.Metadata): RestorePlan {
+            if (!metadata.hasDatabase) {
+                throw InvalidBackupArchiveException.MissingDatabase()
+            }
 
-            val preferencesJson = BackupArchive.preferenceJson(entries)?.also { json ->
+            val preferencesJson = metadata.preferencesBytes?.let { bytes ->
+                if (bytes.size > BackupArchive.MAX_PREFERENCES_BYTES) {
+                    throw InvalidBackupArchiveException.InvalidPreferences(
+                        IllegalArgumentException("Preferences backup is too large")
+                    )
+                }
+                val json = String(bytes, Charsets.UTF_8)
                 try {
                     PreferencesBackupCodec.decode(json)
                 } catch (e: IllegalArgumentException) {
                     throw InvalidBackupArchiveException.InvalidPreferences(e)
                 }
+                json
             }
 
-            val books = entries
-                .filter { it.name.startsWith(BackupArchive.BOOKS_PREFIX) }
-                .map { entry ->
-                    if (!isSafeBookEntry(entry.name)) {
-                        throw InvalidBackupArchiveException.UnsafeBookEntry(entry.name)
-                    }
-                    BookFile(entry.name, entry.bytes)
+            metadata.bookEntries.forEach { name ->
+                if (!isSafeBookEntry(name)) {
+                    throw InvalidBackupArchiveException.UnsafeBookEntry(name)
                 }
+            }
 
             return RestorePlan(
-                database = database.bytes,
                 preferencesJson = preferencesJson,
-                books = books,
+                bookEntries = metadata.bookEntries,
             )
         }
 
@@ -61,7 +60,7 @@ sealed class InvalidBackupArchiveException(
         "Backup archive does not contain ${BackupArchive.DATABASE_FILE_NAME}"
     )
 
-    class InvalidPreferences(cause: IllegalArgumentException) : InvalidBackupArchiveException(
+    class InvalidPreferences(cause: Throwable) : InvalidBackupArchiveException(
         "Invalid preferences backup",
         cause,
     )

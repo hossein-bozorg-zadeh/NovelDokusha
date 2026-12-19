@@ -1,7 +1,6 @@
 package my.noveldokusha.core.backup
 
 import my.noveldokusha.core.appPreferences.PreferencesBackupCodec
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -10,48 +9,40 @@ import org.junit.Test
 class RestorePlanTest {
 
     @Test
-    fun `splits a complete archive into database preferences and book files`() {
+    fun `splits a complete archive into preferences and book files`() {
         val preferences = PreferencesBackupCodec.encode(
             mapOf("THEME_ID" to "Dark", "READER_FONT_SIZE" to 16.5f)
         )
         val plan = RestorePlan.from(
-            listOf(
-                BackupArchive.Entry("ignored.txt", "ignored".toByteArray()),
-                BackupArchive.Entry(BackupArchive.DATABASE_FILE_NAME, "database".toByteArray()),
-                BackupArchive.Entry(BackupArchive.PREFERENCES_FILE_NAME, preferences.toByteArray()),
-                BackupArchive.Entry("${BackupArchive.BOOKS_PREFIX}book-1/cover.jpg", byteArrayOf(1, 2, 3)),
+            metadata(
+                preferencesBytes = preferences.toByteArray(),
+                bookEntries = listOf("${BackupArchive.BOOKS_PREFIX}book-1/cover.jpg"),
             )
         )
 
-        assertArrayEquals("database".toByteArray(), plan.database)
         assertEquals(preferences, plan.preferencesJson)
         assertEquals(
             listOf("${BackupArchive.BOOKS_PREFIX}book-1/cover.jpg"),
-            plan.books.map { it.name }
+            plan.bookEntries,
         )
-        assertArrayEquals(byteArrayOf(1, 2, 3), plan.books.single().bytes)
     }
 
     @Test
     fun `legacy archive without preferences produces a database only plan`() {
         val plan = RestorePlan.from(
-            listOf(
-                BackupArchive.Entry(BackupArchive.DATABASE_FILE_NAME, "database".toByteArray()),
-                BackupArchive.Entry("${BackupArchive.BOOKS_PREFIX}book-1/cover.jpg", byteArrayOf(4)),
+            metadata(
+                bookEntries = listOf("${BackupArchive.BOOKS_PREFIX}book-1/cover.jpg"),
             )
         )
 
-        assertArrayEquals("database".toByteArray(), plan.database)
         assertNull(plan.preferencesJson)
-        assertEquals(1, plan.books.size)
+        assertEquals(1, plan.bookEntries.size)
     }
 
     @Test
     fun `missing database is rejected before anything is restored`() {
         assertThrows(InvalidBackupArchiveException.MissingDatabase::class.java) {
-            RestorePlan.from(
-                listOf(BackupArchive.Entry(BackupArchive.PREFERENCES_FILE_NAME, "{}".toByteArray()))
-            )
+            RestorePlan.from(metadata(hasDatabase = false, preferencesBytes = "{}".toByteArray()))
         }
     }
 
@@ -59,12 +50,15 @@ class RestorePlanTest {
     fun `invalid preferences are rejected before the database is restored`() {
         val invalid = """{"version":1,"values":{"READER_FONT_SIZE":{"type":"float","value":"nope"}}}"""
         assertThrows(InvalidBackupArchiveException.InvalidPreferences::class.java) {
-            RestorePlan.from(
-                listOf(
-                    BackupArchive.Entry(BackupArchive.DATABASE_FILE_NAME, "database".toByteArray()),
-                    BackupArchive.Entry(BackupArchive.PREFERENCES_FILE_NAME, invalid.toByteArray()),
-                )
-            )
+            RestorePlan.from(metadata(preferencesBytes = invalid.toByteArray()))
+        }
+    }
+
+    @Test
+    fun `oversized preferences are rejected`() {
+        val oversized = ByteArray(BackupArchive.MAX_PREFERENCES_BYTES + 1) { ' '.code.toByte() }
+        assertThrows(InvalidBackupArchiveException.InvalidPreferences::class.java) {
+            RestorePlan.from(metadata(preferencesBytes = oversized))
         }
     }
 
@@ -76,13 +70,18 @@ class RestorePlanTest {
             "books/",
         ).forEach { name ->
             assertThrows(name, InvalidBackupArchiveException.UnsafeBookEntry::class.java) {
-                RestorePlan.from(
-                    listOf(
-                        BackupArchive.Entry(BackupArchive.DATABASE_FILE_NAME, "database".toByteArray()),
-                        BackupArchive.Entry(name, byteArrayOf(1)),
-                    )
-                )
+                RestorePlan.from(metadata(bookEntries = listOf(name)))
             }
         }
     }
+
+    private fun metadata(
+        hasDatabase: Boolean = true,
+        preferencesBytes: ByteArray? = null,
+        bookEntries: List<String> = emptyList(),
+    ) = BackupArchive.Metadata(
+        hasDatabase = hasDatabase,
+        preferencesBytes = preferencesBytes,
+        bookEntries = bookEntries,
+    )
 }

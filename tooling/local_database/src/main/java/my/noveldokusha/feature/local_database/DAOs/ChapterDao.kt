@@ -14,6 +14,9 @@ interface ChapterDao {
     @Query("SELECT * FROM Chapter")
     suspend fun getAll(): List<Chapter>
 
+    @Query("SELECT * FROM Chapter WHERE :afterUrl IS NULL OR url > :afterUrl ORDER BY url ASC LIMIT :limit")
+    suspend fun getPage(afterUrl: String?, limit: Int): List<Chapter>
+
     @Query(
         """
         SELECT * FROM Chapter

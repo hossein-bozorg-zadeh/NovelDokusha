@@ -21,12 +21,6 @@ import my.noveldoksuha.coreui.states.removeProgressBar
 import my.noveldoksuha.coreui.states.text
 import my.noveldoksuha.coreui.states.title
 import my.noveldoksuha.data.AppRepository
-import my.noveldoksuha.data.BookChaptersRepository
-import my.noveldoksuha.data.ChapterBodyRepository
-import my.noveldoksuha.data.DownloaderRepository
-import my.noveldoksuha.data.LibraryBooksRepository
-import my.noveldokusha.core.AppCoroutineScope
-import my.noveldokusha.core.AppFileResolver
 import my.noveldokusha.core.Response
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.backup.BackupArchive
@@ -38,6 +32,8 @@ import my.noveldokusha.core.utils.isServiceRunning
 import my.noveldokusha.feature.local_database.AppDatabase
 import timber.log.Timber
 import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipFile
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -50,19 +46,10 @@ class RestoreDataService : Service() {
     lateinit var appRepository: AppRepository
 
     @Inject
-    lateinit var appFileResolver: AppFileResolver
-
-    @Inject
     lateinit var appPreferences: AppPreferences
 
     @Inject
     lateinit var notificationsCenter: NotificationsCenter
-
-    @Inject
-    lateinit var appCoroutineScope: AppCoroutineScope
-
-    @Inject
-    lateinit var downloaderRepository: DownloaderRepository
 
     private class IntentData : Intent {
         var uri by Extra_Uri()
@@ -74,6 +61,12 @@ class RestoreDataService : Service() {
     }
 
     companion object {
+        private const val ARCHIVE_CACHE_NAME = "restore_archive.zip"
+        private const val TEMP_DATABASE_NAME = "temp_database"
+        private const val BOOKS_PAGE_SIZE = 100
+        private const val CHAPTERS_PAGE_SIZE = 1000
+        private const val CHAPTER_BODY_PAGE_SIZE = 50
+
         fun start(ctx: Context, uri: Uri) {
             if (!isRunning(ctx))
                 ContextCompat.startForegroundService(ctx, IntentData(ctx, uri))
@@ -138,14 +131,14 @@ class RestoreDataService : Service() {
      * is a book with its own structure).
      *
      * The archive and its settings are validated up front, before any
-     * database or file is changed. One combined result notification is shown
-     * only after every requested part has finished.
+     * database or file is changed. The archive is copied to the cache once and
+     * read from there so database and image entries can be streamed to disk
+     * instead of being loaded into memory. One combined result notification is
+     * shown only after every requested part has finished.
      *
-     * This function assumes the READ_EXTERNAL_STORAGE permission is granted.
      * This function will also show a status notificaton of the restoration progress.
      */
     private suspend fun restoreData(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId
@@ -155,150 +148,211 @@ class RestoreDataService : Service() {
             setProgress(100, 0, true)
         }
 
-        val inputStream = context.contentResolver.openInputStream(uri)
-            ?: return@withContext reportFailure(
-                null,
-                R.string.failed_to_restore_cant_access_file
-            )
-
-        val plan = try {
-            RestorePlan.from(BackupArchive.read(inputStream))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: InvalidBackupArchiveException.InvalidPreferences) {
-            return@withContext reportFailure(
-                e,
-                R.string.failed_to_restore_invalid_backup_preferences
-            )
-        } catch (e: InvalidBackupArchiveException.UnsafeBookEntry) {
-            return@withContext reportFailure(
-                e,
-                R.string.failed_to_restore_invalid_backup_files
-            )
-        } catch (e: Exception) {
-            return@withContext reportFailure(
-                e,
-                R.string.failed_to_restore_invalid_backup_database
-            )
-        }
-
-        notificationsCenter.modifyNotification(
-            notificationBuilder,
-            notificationId = notificationId
-        ) {
-            text = getString(R.string.loading_database)
-        }
-        val databaseResult = tryAsResponse { mergeToDatabase(plan.database) }
-        if (databaseResult is Response.Error) {
-            return@withContext reportFailure(
-                databaseResult.exception,
-                R.string.failed_to_restore_invalid_backup_database
-            )
-        }
-
-        val preferencesResult = plan.preferencesJson?.let { json ->
-            tryAsResponse { appPreferences.restorePreferences(json) }
-        }
-        if (preferencesResult is Response.Error) {
-            return@withContext reportFailure(
-                preferencesResult.exception,
-                R.string.failed_to_restore_invalid_backup_preferences
-            )
-        }
-
-        notificationsCenter.modifyNotification(
-            notificationBuilder,
-            notificationId = notificationId
-        ) {
-            text = getString(R.string.adding_images)
-        }
-        val booksResult = tryAsResponse {
-            plan.books.forEach { book -> mergeToBookFolder(book) }
-        }
-        if (booksResult is Response.Error) {
-            return@withContext reportFailure(
-                booksResult.exception,
-                R.string.failed_to_restore_invalid_backup_files
-            )
-        }
-
-        notificationsCenter.modifyNotification(
-            notificationBuilder,
-            notificationId = notificationId
-        ) {
-            removeProgressBar()
-        }
-        notificationsCenter.showNotification(
-            channelId = channelId,
-            channelName = channelName,
-            notificationId = resultNotificationId,
-        ) {
-            title = getString(R.string.backup_restored)
-            text = getString(R.string.data_restored)
-        }
-        true
-    }
-
-    private suspend fun mergeToDatabase(databaseBytes: ByteArray) {
-        val backupDatabase = AppDatabase.createRoomFromStream(
-            context,
-            "temp_database",
-            databaseBytes.inputStream(),
-        )
+        val archiveFile = File(context.cacheDir, ARCHIVE_CACHE_NAME)
         try {
-            val bookChapters = BookChaptersRepository(
-                chapterDao = backupDatabase.chapterDao(),
-            )
-            val chapterBody = ChapterBodyRepository(
-                chapterBodyDao = backupDatabase.chapterBodyDao(),
-                appDatabase = backupDatabase,
-                bookChaptersRepository = bookChapters,
-                downloaderRepository = downloaderRepository
-            )
-            val libraryBooks = LibraryBooksRepository(
-                libraryDao = backupDatabase.libraryDao(),
-                appDatabase = backupDatabase,
-                context = context,
-                appFileResolver = appFileResolver,
-                appCoroutineScope = appCoroutineScope
-            )
+            val copied = try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    archiveFile.outputStream().use { output -> input.copyTo(output) }
+                    true
+                } ?: false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Could not copy backup archive")
+                false
+            }
+            if (!copied) {
+                return@withContext reportFailure(
+                    null,
+                    R.string.failed_to_restore_cant_access_file
+                )
+            }
+
+            val plan = try {
+                ZipFile(archiveFile).use { zip ->
+                    RestorePlan.from(BackupArchive.readMetadata(zip))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: InvalidBackupArchiveException.InvalidPreferences) {
+                return@withContext reportFailure(
+                    e,
+                    R.string.failed_to_restore_invalid_backup_preferences
+                )
+            } catch (e: InvalidBackupArchiveException.UnsafeBookEntry) {
+                return@withContext reportFailure(
+                    e,
+                    R.string.failed_to_restore_invalid_backup_files
+                )
+            } catch (e: Exception) {
+                return@withContext reportFailure(
+                    e,
+                    R.string.failed_to_restore_invalid_backup_database
+                )
+            }
+
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
             ) {
-                text = getString(R.string.adding_books)
+                text = getString(R.string.loading_database)
             }
-            appRepository.libraryBooks.insertReplace(libraryBooks.getAll())
+            val databaseResult = tryAsResponse {
+                try {
+                    val backupDatabase = openRestoredDatabase(archiveFile)
+                    try {
+                        mergeToDatabase(backupDatabase)
+                    } finally {
+                        backupDatabase.closeDatabase()
+                    }
+                } finally {
+                    context.deleteDatabase(TEMP_DATABASE_NAME)
+                }
+            }
+            if (databaseResult is Response.Error) {
+                return@withContext reportFailure(
+                    databaseResult.exception,
+                    R.string.failed_to_restore_invalid_backup_database
+                )
+            }
+
+            val preferencesResult = plan.preferencesJson?.let { json ->
+                tryAsResponse { appPreferences.restorePreferences(json) }
+            }
+            if (preferencesResult is Response.Error) {
+                return@withContext reportFailure(
+                    preferencesResult.exception,
+                    R.string.failed_to_restore_invalid_backup_preferences
+                )
+            }
+
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
             ) {
-                text = getString(R.string.adding_chapters)
+                text = getString(R.string.adding_images)
             }
-            appRepository.bookChapters.insert(bookChapters.getAll())
+            val booksResult = tryAsResponse {
+                val entries = plan.bookEntries.toSet()
+                ZipFile(archiveFile).use { zip ->
+                    BackupArchive.readBooks(zip) { name, input ->
+                        if (name in entries) mergeToBookFolder(name, input)
+                    }
+                }
+            }
+            if (booksResult is Response.Error) {
+                return@withContext reportFailure(
+                    booksResult.exception,
+                    R.string.failed_to_restore_invalid_backup_files
+                )
+            }
+
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
             ) {
-                text = getString(R.string.adding_chapters_text)
+                removeProgressBar()
             }
-            appRepository.chapterBody.insertReplace(chapterBody.getAll())
+            notificationsCenter.showNotification(
+                channelId = channelId,
+                channelName = channelName,
+                notificationId = resultNotificationId,
+            ) {
+                title = getString(R.string.backup_restored)
+                text = getString(R.string.data_restored)
+            }
+            true
         } finally {
-            backupDatabase.closeDatabase()
-            backupDatabase.clearDatabase()
+            archiveFile.delete()
         }
     }
 
-    private fun mergeToBookFolder(book: RestorePlan.BookFile) {
-        val file = File(appRepository.settings.folderBooks.parentFile, book.name)
+    /**
+     * Streams the database entry to a temporary database file and opens it as
+     * a Room database. The caller deletes the temporary database afterwards.
+     */
+    private fun openRestoredDatabase(archiveFile: File): AppDatabase {
+        context.deleteDatabase(TEMP_DATABASE_NAME)
+        val databaseFile = context.getDatabasePath(TEMP_DATABASE_NAME)
+        databaseFile.parentFile?.mkdirs()
+        val found = ZipFile(archiveFile).use { zip ->
+            databaseFile.outputStream().buffered().use { output ->
+                BackupArchive.copyDatabase(zip, output)
+            }
+        }
+        if (!found) throw InvalidBackupArchiveException.MissingDatabase()
+        return AppDatabase.createRoom(context, TEMP_DATABASE_NAME)
+    }
+
+    /**
+     * Copies the backup database into the current database in bounded pages so
+     * large libraries do not need to fit in memory.
+     */
+    private suspend fun mergeToDatabase(backupDatabase: AppDatabase) {
+        notificationsCenter.modifyNotification(
+            notificationBuilder,
+            notificationId = notificationId
+        ) {
+            text = getString(R.string.adding_books)
+        }
+        mergeInPages(
+            pageSize = BOOKS_PAGE_SIZE,
+            loadPage = { afterUrl -> backupDatabase.libraryDao().getPage(afterUrl, BOOKS_PAGE_SIZE) },
+            key = { it.url },
+            insert = { appRepository.libraryBooks.insertReplace(it) },
+        )
+
+        notificationsCenter.modifyNotification(
+            notificationBuilder,
+            notificationId = notificationId
+        ) {
+            text = getString(R.string.adding_chapters)
+        }
+        mergeInPages(
+            pageSize = CHAPTERS_PAGE_SIZE,
+            loadPage = { afterUrl -> backupDatabase.chapterDao().getPage(afterUrl, CHAPTERS_PAGE_SIZE) },
+            key = { it.url },
+            insert = { appRepository.bookChapters.insert(it) },
+        )
+
+        notificationsCenter.modifyNotification(
+            notificationBuilder,
+            notificationId = notificationId
+        ) {
+            text = getString(R.string.adding_chapters_text)
+        }
+        mergeInPages(
+            pageSize = CHAPTER_BODY_PAGE_SIZE,
+            loadPage = { afterUrl -> backupDatabase.chapterBodyDao().getPage(afterUrl, CHAPTER_BODY_PAGE_SIZE) },
+            key = { it.url },
+            insert = { appRepository.chapterBody.insertReplace(it) },
+        )
+    }
+
+    private suspend fun <T> mergeInPages(
+        pageSize: Int,
+        loadPage: suspend (afterUrl: String?) -> List<T>,
+        key: (T) -> String,
+        insert: suspend (List<T>) -> Unit,
+    ) {
+        var afterUrl: String? = null
+        while (true) {
+            val page = loadPage(afterUrl)
+            if (page.isEmpty()) return
+            insert(page)
+            afterUrl = key(page.last())
+            if (page.size < pageSize) return
+        }
+    }
+
+    private fun mergeToBookFolder(name: String, input: InputStream) {
+        val file = File(appRepository.settings.folderBooks.parentFile, name)
         if (file.isDirectory) return
         file.parentFile?.mkdirs()
         if (file.parentFile?.exists() != true) {
-            error("Could not create folder for ${book.name}")
+            error("Could not create folder for $name")
         }
-        file.outputStream().use { output ->
-            book.bytes.inputStream().use { it.copyTo(output) }
-        }
+        file.outputStream().use { output -> input.copyTo(output) }
     }
 
     private fun reportFailure(error: Throwable?, @StringRes messageRes: Int): Boolean {
