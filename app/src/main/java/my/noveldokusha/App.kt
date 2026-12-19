@@ -35,7 +35,7 @@ class App : Application(), ImageLoaderFactory, Configuration.Provider {
     override fun newImageLoader(): ImageLoader = when (val networkClient = networkClient) {
         is ScraperNetworkClient -> ImageLoader
             .Builder(this)
-            .okHttpClient(networkClient.client)
+            .okHttpClient(networkClient.imageClient)
             .build()
 
         else -> ImageLoader(this)

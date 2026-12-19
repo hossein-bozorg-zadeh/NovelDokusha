@@ -60,6 +60,20 @@ class ScraperNetworkClient @Inject constructor(
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Client for cover images and other binary resources. It shares the browser
+     * user agent and cookies (including any Cloudflare clearance already
+     * obtained) but never opens a WebView to solve challenges: image requests
+     * cannot complete an interactive challenge, and doing so stalled scrolling
+     * while Chromium spun up for each protected cover.
+     */
+    val imageClient = OkHttpClient.Builder()
+        .addInterceptor(UserAgentInterceptor())
+        .cookieJar(cookieJar)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
     private val clientWithRedirects = client
         .newBuilder()
         .followRedirects(true)

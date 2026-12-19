@@ -25,7 +25,7 @@ private class GlideModule : AppGlideModule() {
         registry.replace(
             GlideUrl::class.java,
             InputStream::class.java,
-            OkHttpUrlLoader.Factory(networkClient.client)
+            OkHttpUrlLoader.Factory(networkClient.imageClient)
         )
     }
 }
