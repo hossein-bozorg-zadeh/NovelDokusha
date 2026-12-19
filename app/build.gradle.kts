@@ -124,6 +124,7 @@ dependencies {
 
     implementation(projects.features.reader)
     implementation(projects.features.chaptersList)
+    implementation(projects.features.downloads)
     implementation(projects.features.globalSourceSearch)
     implementation(projects.features.databaseExplorer)
     implementation(projects.features.sourceExplorer)

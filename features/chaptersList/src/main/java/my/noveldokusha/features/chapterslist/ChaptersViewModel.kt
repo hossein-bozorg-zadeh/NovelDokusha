@@ -14,12 +14,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import my.noveldoksuha.coreui.BaseViewModel
 import my.noveldoksuha.data.AppRepository
+import my.noveldoksuha.data.DownloadManager
+import my.noveldoksuha.data.DownloadRequest
+import my.noveldoksuha.data.DownloadStatus
 import my.noveldoksuha.data.DownloaderRepository
 import my.noveldoksuha.data.EpubImporterRepository
 import my.noveldokusha.chapterslist.R
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.AppFileResolver
-import my.noveldokusha.core.Response
 import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.isContentUri
@@ -44,6 +46,7 @@ internal class ChaptersViewModel @Inject constructor(
     appPreferences: AppPreferences,
     appFileResolver: AppFileResolver,
     private val downloaderRepository: DownloaderRepository,
+    private val downloadManager: DownloadManager,
     private val chaptersRepository: ChaptersRepository,
     private val epubImporterRepository: EpubImporterRepository,
     stateHandle: SavedStateHandle,
@@ -73,7 +76,7 @@ internal class ChaptersViewModel @Inject constructor(
         error = mutableStateOf(""),
         chapters = mutableStateListOf(),
         selectedChaptersUrl = mutableStateMapOf(),
-        downloadingChaptersUrl = mutableStateMapOf(),
+        activeDownloads = mutableStateMapOf(),
         isRefreshing = mutableStateOf(false),
         sourceCatalogNameStrRes = mutableStateOf(source?.nameStrId),
         settingChapterSort = appPreferences.CHAPTERS_SORT_ASCENDING.state(viewModelScope),
@@ -106,7 +109,29 @@ internal class ChaptersViewModel @Inject constructor(
                 state.chapters.addAll(it)
             }
         }
+
+        viewModelScope.launch {
+            downloadManager.tasks.collect { tasks ->
+                val current = tasks.asSequence()
+                    .filter { it.bookUrl == bookUrl }
+                    .associate { it.chapterUrl to ChapterDownloadUi(it.status, it.progress) }
+                state.activeDownloads.keys
+                    .filter { it !in current }
+                    .forEach { state.activeDownloads.remove(it) }
+                current.forEach { (url, ui) ->
+                    if (state.activeDownloads[url] != ui) state.activeDownloads[url] = ui
+                }
+            }
+        }
     }
+
+    private fun ChapterWithContext.toDownloadRequest() = DownloadRequest(
+        chapterUrl = chapter.url,
+        bookUrl = bookUrl,
+        bookTitle = bookTitle.ifBlank { state.book.value.title },
+        chapterTitle = chapter.title,
+        position = chapter.position,
+    )
 
     fun toggleBookmark() {
         viewModelScope.launch {
@@ -232,8 +257,8 @@ internal class ChaptersViewModel @Inject constructor(
 
     fun downloadSelected() {
         if (state.isLocalSource.value) return
-        val pending = state.selectedChaptersUrl.keys
-            .filterNot { url -> state.chapters.any { it.chapter.url == url && it.downloaded } }
+        val pending = state.chapters.toList()
+            .filter { state.selectedChaptersUrl.containsKey(it.chapter.url) && !it.downloaded }
         if (pending.isEmpty()) {
             if (state.selectedChaptersUrl.isNotEmpty())
                 toasty.show(R.string.chapters_already_downloaded)
@@ -241,27 +266,20 @@ internal class ChaptersViewModel @Inject constructor(
         }
 
         appScope.launch {
-            var failed = 0
-            pending.forEach { url ->
-                state.downloadingChaptersUrl[url] = Unit
-                try {
-                    if (appRepository.chapterBody.fetchBody(url) is Response.Error) failed++
-                } finally {
-                    state.downloadingChaptersUrl.remove(url)
-                }
-            }
+            val added = downloadManager.enqueue(pending.map { it.toDownloadRequest() })
             toasty.show(
-                if (failed == 0) R.string.chapters_downloaded
-                else R.string.chapters_download_failed
+                if (added > 0) R.string.download_queue_added
+                else R.string.chapters_already_queued
             )
         }
     }
 
     fun deleteDownloadsSelected() {
         if (state.isLocalSource.value) return
-        val list = state.selectedChaptersUrl.toList()
-        appScope.launch(Dispatchers.Default) {
-            appRepository.chapterBody.removeRows(list.map { it.first })
+        val list = state.selectedChaptersUrl.keys.toList()
+        if (list.isEmpty()) return
+        appScope.launch(Dispatchers.IO) {
+            downloadManager.removeDownloads(list)
             toasty.show(R.string.downloads_removed)
         }
     }
@@ -312,16 +330,14 @@ internal class ChaptersViewModel @Inject constructor(
 
     fun onChapterDownload(chapter: ChapterWithContext) {
         if (state.isLocalSource.value) return
+        if (chapter.downloaded) {
+            toasty.show(R.string.chapter_already_downloaded)
+            return
+        }
         val url = chapter.chapter.url
-        if (state.downloadingChaptersUrl.containsKey(url)) return
+        if (state.activeDownloads[url]?.status == DownloadStatus.DOWNLOADING) return
         appScope.launch {
-            state.downloadingChaptersUrl[url] = Unit
-            try {
-                if (appRepository.chapterBody.fetchBody(url) is Response.Error)
-                    toasty.show(R.string.chapter_download_failed)
-            } finally {
-                state.downloadingChaptersUrl.remove(url)
-            }
+            downloadManager.enqueue(listOf(chapter.toDownloadRequest()))
         }
     }
 

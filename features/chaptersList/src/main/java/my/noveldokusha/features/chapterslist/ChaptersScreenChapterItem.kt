@@ -8,10 +8,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,16 +24,19 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import my.noveldoksuha.coreui.components.AnimatedTransition
 import my.noveldoksuha.coreui.theme.ColorNotice
 import my.noveldoksuha.coreui.theme.InternalTheme
 import my.noveldoksuha.coreui.theme.PreviewThemes
 import my.noveldoksuha.coreui.theme.colorApp
+import my.noveldoksuha.data.DownloadStatus
 import my.noveldokusha.chapterslist.R
 import my.noveldokusha.feature.local_database.ChapterWithContext
 import my.noveldokusha.feature.local_database.tables.Chapter
@@ -41,7 +48,7 @@ internal fun ChaptersScreenChapterItem(
     selected: Boolean,
     isLocalSource: Boolean,
     modifier: Modifier = Modifier,
-    downloading: Boolean = false,
+    downloadState: ChapterDownloadUi? = null,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
     onDownload: () -> Unit
@@ -55,17 +62,35 @@ internal fun ChaptersScreenChapterItem(
             )
         },
         supportingContent = {
-            AnimatedTransition(
-                targetState = chapterWithContext.lastReadChapter to chapter.read,
-                transitionSpec = { fadeIn() togetherWith fadeOut(tween(delayMillis = 150)) }
-            ) { (lastReadPosition, read) ->
-                when {
-                    lastReadPosition -> Text(
-                        stringResource(id = R.string.last_read),
-                        color = ColorNotice
+            Column {
+                if (downloadState != null) {
+                    val statusText = when (downloadState.status) {
+                        DownloadStatus.DOWNLOADING -> stringResource(
+                            id = R.string.downloading_percent,
+                            (downloadState.progress.coerceIn(0f, 1f) * 100f).roundToInt()
+                        )
+                        DownloadStatus.QUEUED -> stringResource(id = R.string.download_queued)
+                        DownloadStatus.FAILED -> stringResource(id = R.string.download_failed)
+                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (downloadState.status == DownloadStatus.FAILED)
+                            MaterialTheme.colorScheme.error else ColorNotice
                     )
-                    read -> Text(stringResource(id = R.string.read))
-                    else -> Text("")
+                }
+                AnimatedTransition(
+                    targetState = chapterWithContext.lastReadChapter to chapter.read,
+                    transitionSpec = { fadeIn() togetherWith fadeOut(tween(delayMillis = 150)) }
+                ) { (lastReadPosition, read) ->
+                    when {
+                        lastReadPosition -> Text(
+                            stringResource(id = R.string.last_read),
+                            color = ColorNotice
+                        )
+                        read -> Text(stringResource(id = R.string.read))
+                        else -> Text("")
+                    }
                 }
             }
         },
@@ -75,17 +100,48 @@ internal fun ChaptersScreenChapterItem(
                     targetState = chapterWithContext.downloaded,
                     transitionSpec = { fadeIn() togetherWith fadeOut() }
                 ) { downloaded ->
-                    IconButton(onClick = onDownload, enabled = !downloading) {
-                        if (downloading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
+                    val state = downloadState
+                    when {
+                        state?.status == DownloadStatus.DOWNLOADING -> Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            if (state.progress > 0f) {
+                                CircularProgressIndicator(
+                                    progress = { state.progress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        }
+                        state?.status == DownloadStatus.QUEUED -> Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = stringResource(id = R.string.download_queued),
+                            tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f)
+                        )
+                        state?.status == DownloadStatus.FAILED -> IconButton(onClick = onDownload) {
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = stringResource(id = R.string.retry_download),
+                                tint = MaterialTheme.colorScheme.error
                             )
-                        } else {
+                        }
+                        else -> IconButton(
+                            onClick = onDownload,
+                            enabled = !downloaded
+                        ) {
                             Icon(
                                 if (downloaded) Icons.Filled.CloudDownload
                                 else Icons.Outlined.CloudDownload,
-                                null
+                                contentDescription = stringResource(
+                                    if (downloaded) R.string.downloaded_chapters_title
+                                    else R.string.download_chapter
+                                )
                             )
                         }
                     }

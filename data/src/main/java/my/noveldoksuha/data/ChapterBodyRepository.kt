@@ -26,14 +26,21 @@ class ChapterBodyRepository @Inject constructor(
     suspend fun removeRows(chaptersUrl: List<String>) =
         chaptersUrl.chunked(500).forEach { chapterBodyDao.removeChapterRows(it) }
 
+    suspend fun removeAllRows() = chapterBodyDao.removeAllChapterRows()
+
     private suspend fun insertWithTitle(chapterBody: ChapterBody, title: String?) = appDatabase.transaction {
         insertReplace(chapterBody)
         if (title != null)
             bookChaptersRepository.updateTitle(chapterBody.url, title)
     }
 
-    suspend fun fetchBody(urlChapter: String, tryCache: Boolean = true): Response<String> {
+    suspend fun fetchBody(
+        urlChapter: String,
+        tryCache: Boolean = true,
+        onProgress: (Float) -> Unit = {},
+    ): Response<String> {
         if (tryCache) chapterBodyDao.get(urlChapter)?.let {
+            onProgress(1f)
             return@fetchBody Response.Success(it.body)
         }
 
@@ -48,12 +55,14 @@ class ChapterBodyRepository @Inject constructor(
             )
         }
 
-        return downloaderRepository.bookChapter(urlChapter)
+        return downloaderRepository.bookChapter(urlChapter, onProgress)
             .map {
+                onProgress(0.9f)
                 insertWithTitle(
                     chapterBody = ChapterBody(url = urlChapter, body = it.body),
                     title = it.title
                 )
+                onProgress(1f)
                 it.body
             }
     }

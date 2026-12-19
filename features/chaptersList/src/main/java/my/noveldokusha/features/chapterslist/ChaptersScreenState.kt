@@ -6,14 +6,20 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import my.noveldokusha.core.appPreferences.TernaryState
+import my.noveldoksuha.data.DownloadStatus
 import my.noveldokusha.feature.local_database.ChapterWithContext
 import my.noveldokusha.feature.local_database.tables.Book
+
+internal data class ChapterDownloadUi(
+    val status: DownloadStatus,
+    val progress: Float = 0f,
+)
 
 internal data class ChaptersScreenState(
     val book: State<BookState>,
     val error: MutableState<String>,
     val selectedChaptersUrl: SnapshotStateMap<String, Unit>,
-    val downloadingChaptersUrl: SnapshotStateMap<String, Unit>,
+    val activeDownloads: SnapshotStateMap<String, ChapterDownloadUi>,
     val chapters: SnapshotStateList<ChapterWithContext>,
     val isRefreshing: MutableState<Boolean>,
     val sourceCatalogNameStrRes: State<Int?>,

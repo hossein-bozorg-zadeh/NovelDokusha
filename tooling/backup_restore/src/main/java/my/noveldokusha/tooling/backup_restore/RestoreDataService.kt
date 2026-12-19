@@ -25,6 +25,9 @@ import my.noveldokusha.core.Response
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.backup.BackupArchive
 import my.noveldokusha.core.backup.InvalidBackupArchiveException
+import my.noveldokusha.core.backup.BackupOperation
+import my.noveldokusha.core.backup.BackupProgressTracker
+import my.noveldokusha.core.backup.BackupStage
 import my.noveldokusha.core.backup.RestorePlan
 import my.noveldokusha.core.tryAsResponse
 import my.noveldokusha.core.utils.Extra_Uri
@@ -50,6 +53,9 @@ class RestoreDataService : Service() {
 
     @Inject
     lateinit var notificationsCenter: NotificationsCenter
+
+    @Inject
+    lateinit var progressTracker: BackupProgressTracker
 
     private class IntentData : Intent {
         var uri by Extra_Uri()
@@ -108,15 +114,22 @@ class RestoreDataService : Service() {
 
         if (job?.isActive == true) return START_NOT_STICKY
         job = CoroutineScope(Dispatchers.IO).launch {
+            progressTracker.start(BackupOperation.RESTORE)
             val result = tryAsResponse {
                 restoreData(intentData.uri)
             }
             result.onError {
                 Timber.e(it.exception)
             }
-            if (result is Response.Success && result.data) {
+            val success = result is Response.Success && result.data
+            if (success) {
                 appRepository.eventDataRestored.emit(Unit)
             }
+            progressTracker.finish(
+                operation = BackupOperation.RESTORE,
+                success = success,
+                message = if (success) null else (result as? Response.Error)?.message,
+            )
 
             stopSelf(startId)
         }
@@ -139,6 +152,7 @@ class RestoreDataService : Service() {
      * This function will also show a status notificaton of the restoration progress.
      */
     private suspend fun restoreData(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        progressTracker.stage(BackupStage.PREPARING)
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId
@@ -191,6 +205,7 @@ class RestoreDataService : Service() {
                 )
             }
 
+            progressTracker.stage(BackupStage.DATABASE)
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
@@ -216,6 +231,7 @@ class RestoreDataService : Service() {
                 )
             }
 
+            progressTracker.stage(BackupStage.PREFERENCES)
             val preferencesResult = plan.preferencesJson?.let { json ->
                 tryAsResponse { appPreferences.restorePreferences(json) }
             }
@@ -226,6 +242,7 @@ class RestoreDataService : Service() {
                 )
             }
 
+            progressTracker.stage(BackupStage.IMAGES)
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
@@ -247,6 +264,7 @@ class RestoreDataService : Service() {
                 )
             }
 
+            progressTracker.stage(BackupStage.FINISHED, progress = 1f)
             notificationsCenter.modifyNotification(
                 notificationBuilder,
                 notificationId = notificationId
@@ -289,6 +307,7 @@ class RestoreDataService : Service() {
      * large libraries do not need to fit in memory.
      */
     private suspend fun mergeToDatabase(backupDatabase: AppDatabase) {
+        progressTracker.stage(BackupStage.MERGING_BOOKS)
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId
@@ -302,6 +321,7 @@ class RestoreDataService : Service() {
             insert = { appRepository.libraryBooks.insertReplace(it) },
         )
 
+        progressTracker.stage(BackupStage.MERGING_CHAPTERS)
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId
@@ -315,6 +335,7 @@ class RestoreDataService : Service() {
             insert = { appRepository.bookChapters.insert(it) },
         )
 
+        progressTracker.stage(BackupStage.MERGING_CHAPTER_TEXT)
         notificationsCenter.modifyNotification(
             notificationBuilder,
             notificationId = notificationId

@@ -192,6 +192,11 @@ class AppPreferences @Inject constructor(
             )
         }
 
+    val GLOBAL_DOWNLOAD_CONCURRENCY =
+        object : Preference<Int>("GLOBAL_DOWNLOAD_CONCURRENCY") {
+            override var value by SharedPreference_Int(name, preferences, 3)
+        }
+
 
     @Deprecated("Removed", level = DeprecationLevel.HIDDEN)
     val LOCAL_SOURCES_URI_DIRECTORIES =

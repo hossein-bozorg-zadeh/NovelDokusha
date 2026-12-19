@@ -39,7 +39,7 @@ fun LibraryAutoUpdate(
 ) {
     Column {
         Text(
-            text = "Library updates",
+            text = stringResource(R.string.library_updates),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.textPadding(),
             color = ColorAccent

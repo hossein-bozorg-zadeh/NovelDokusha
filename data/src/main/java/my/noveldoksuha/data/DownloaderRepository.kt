@@ -65,14 +65,14 @@ class DownloaderRepository @Inject constructor(
 
     suspend fun bookChapter(
         chapterUrl: String,
+        onProgress: (Float) -> Unit = {},
     ): Response<my.noveldokusha.scraper.ChapterDownload> = withContext(Dispatchers.Default) {
         my.noveldokusha.network.tryFlatConnect {
             val request = my.noveldokusha.network.getRequest(chapterUrl)
             val realUrl = networkClient
                 .call(request, followRedirects = true)
-                .request.url
-                .toString()
-
+                .use { response -> response.request.url.toString() }
+            onProgress(0.05f)
 
             val error by lazy {
                 """
@@ -87,7 +87,8 @@ class DownloaderRepository @Inject constructor(
             }
 
             scraper.getCompatibleSource(realUrl)?.also { source ->
-                val doc = networkClient.get(source.transformChapterUrl(realUrl)).toDocument()
+                val doc = networkClient.get(source.transformChapterUrl(realUrl))
+                    .toDocument { fraction -> onProgress(0.05f + fraction * 0.8f) }
                 AntiBotPage.check(realUrl, doc)
                 val data = my.noveldokusha.scraper.ChapterDownload(
                     body = source.getChapterText(doc) ?: return@also,
@@ -98,7 +99,11 @@ class DownloaderRepository @Inject constructor(
 
             // If no predefined source is found try extracting text with heuristic extraction
             val chapter =
-                heuristicChapterExtraction(realUrl, networkClient.get(realUrl).toDocument())
+                heuristicChapterExtraction(
+                    realUrl,
+                    networkClient.get(realUrl)
+                        .toDocument { fraction -> onProgress(0.05f + fraction * 0.8f) }
+                )
             when (chapter) {
                 null -> Response.Error(
                     error,

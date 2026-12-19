@@ -10,6 +10,7 @@ import my.noveldoksuha.coreui.states.NotificationsCenter
 import my.noveldoksuha.data.AppRemoteRepository
 import my.noveldoksuha.interactor.LibraryUpdatesInteractions
 import my.noveldokusha.core.appPreferences.AppPreferences
+import my.noveldokusha.core.backup.BackupProgressTracker
 import my.noveldokusha.tooling.application_workers.AutomaticBackupWorker
 import my.noveldokusha.tooling.application_workers.LibraryUpdatesWorker
 import my.noveldokusha.tooling.application_workers.UpdatesCheckerWorker
@@ -24,6 +25,7 @@ class AppWorkerFactory @Inject internal constructor(
     private val libraryUpdatesInteractions: LibraryUpdatesInteractions,
     private val appPreferences: AppPreferences,
     private val backupWriter: BackupWriter,
+    private val progressTracker: BackupProgressTracker,
 ) : WorkerFactory() {
     @SuppressLint("LogNotTimber")
     override fun createWorker(
@@ -52,6 +54,7 @@ class AppWorkerFactory @Inject internal constructor(
                 appPreferences = appPreferences,
                 backupWriter = backupWriter,
                 notificationsCenter = notificationsCenter,
+                progressTracker = progressTracker,
             )
             else -> null
         }

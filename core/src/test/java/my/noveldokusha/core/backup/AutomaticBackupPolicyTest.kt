@@ -1,6 +1,8 @@
 package my.noveldokusha.core.backup
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,5 +53,41 @@ class AutomaticBackupPolicyTest {
             AutomaticBackupPolicy.expiredFileNames(names, retention = 0),
         )
         assertTrue(AutomaticBackupPolicy.expiredFileNames(emptyList(), retention = 3).isEmpty())
+    }
+
+    @Test
+    fun `builds manual backup file names that are never expired`() {
+        assertEquals(
+            "noveldokusha_backup_2026-12-18_15-30.zip",
+            AutomaticBackupPolicy.manualFileName("2026-12-18_15-30"),
+        )
+        assertTrue(
+            AutomaticBackupPolicy.isBackupFile("noveldokusha_backup_2026-12-18_15-30.zip")
+        )
+        assertTrue(
+            AutomaticBackupPolicy.isManualFile("noveldokusha_backup_2026-12-18_15-30.zip")
+        )
+        assertFalse(
+            AutomaticBackupPolicy.isAutomaticFile("noveldokusha_backup_2026-12-18_15-30.zip")
+        )
+        assertFalse(AutomaticBackupPolicy.isBackupFile("noveldokusha_backup_notes.zip"))
+        assertFalse(AutomaticBackupPolicy.isBackupFile("backup.zip"))
+    }
+
+    @Test
+    fun `parses timestamps from automatic and manual backup names`() {
+        val auto = AutomaticBackupPolicy.fileName("2026-12-18_15-30")
+        val manual = AutomaticBackupPolicy.manualFileName("2026-12-18_15-30")
+        val autoTime = AutomaticBackupPolicy.parseTimestampMillis(auto)
+        assertEquals(autoTime, AutomaticBackupPolicy.parseTimestampMillis(manual))
+        assertTrue(autoTime != null && autoTime > 0L)
+        assertEquals(
+            autoTime,
+            AutomaticBackupPolicy.parseTimestampMillis(
+                "noveldokusha_auto_backup_2026-12-18_15-30.zip"
+            )
+        )
+        assertNull(AutomaticBackupPolicy.parseTimestampMillis("noveldokusha_backup_junk.zip"))
+        assertNull(AutomaticBackupPolicy.parseTimestampMillis("notes.txt"))
     }
 }

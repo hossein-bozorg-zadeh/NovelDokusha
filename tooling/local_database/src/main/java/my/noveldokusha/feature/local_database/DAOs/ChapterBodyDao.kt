@@ -28,4 +28,7 @@ interface ChapterBodyDao {
 
     @Query("DELETE FROM ChapterBody WHERE ChapterBody.url IN (:chaptersUrl)")
     suspend fun removeChapterRows(chaptersUrl: List<String>)
+
+    @Query("DELETE FROM ChapterBody WHERE ChapterBody.url IN (SELECT Chapter.url FROM Chapter)")
+    suspend fun removeAllChapterRows()
 }

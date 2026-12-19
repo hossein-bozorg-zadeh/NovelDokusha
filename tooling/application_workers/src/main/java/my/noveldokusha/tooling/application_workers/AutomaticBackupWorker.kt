@@ -24,6 +24,8 @@ import my.noveldoksuha.coreui.states.title
 import my.noveldokusha.core.Response
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.backup.AutomaticBackupPolicy
+import my.noveldokusha.core.backup.BackupOperation
+import my.noveldokusha.core.backup.BackupProgressTracker
 import my.noveldokusha.core.tryAsResponse
 import my.noveldokusha.tooling.backup_create.BackupWriter
 import timber.log.Timber
@@ -46,6 +48,7 @@ internal class AutomaticBackupWorker @AssistedInject constructor(
     private val appPreferences: AppPreferences,
     private val backupWriter: BackupWriter,
     private val notificationsCenter: NotificationsCenter,
+    private val progressTracker: BackupProgressTracker,
 ) : CoroutineWorker(context, workerParameters) {
 
     companion object {
@@ -87,8 +90,10 @@ internal class AutomaticBackupWorker @AssistedInject constructor(
         if (!manual && !appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_ENABLED.value) {
             return Result.success()
         }
+        progressTracker.start(BackupOperation.BACKUP)
         val folderUri = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value
         if (folderUri.isBlank()) {
+            progressTracker.finish(BackupOperation.BACKUP, success = false)
             return if (manual) Result.failure() else Result.success()
         }
 
@@ -104,7 +109,11 @@ internal class AutomaticBackupWorker @AssistedInject constructor(
                     }
 
                     val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date())
-                    val fileName = AutomaticBackupPolicy.fileName(timestamp)
+                    val fileName = if (manual) {
+                        AutomaticBackupPolicy.manualFileName(timestamp)
+                    } else {
+                        AutomaticBackupPolicy.fileName(timestamp)
+                    }
                     val document = folder.createFile("application/zip", fileName)
                         ?: error("Could not create backup file")
 
@@ -131,6 +140,7 @@ internal class AutomaticBackupWorker @AssistedInject constructor(
         val failedTitle = if (manual) R.string.failed_to_make_backup else R.string.automatic_backup_failed
         return when (result) {
             is Response.Success -> {
+                progressTracker.finish(BackupOperation.BACKUP, success = true)
                 notificationsCenter.showNotification(
                     channelId = CHANNEL_ID,
                     channelName = channelName,
@@ -143,6 +153,11 @@ internal class AutomaticBackupWorker @AssistedInject constructor(
             }
 
             is Response.Error -> {
+                progressTracker.finish(
+                    operation = BackupOperation.BACKUP,
+                    success = false,
+                    message = result.message,
+                )
                 Timber.e(result.exception, "Backup failed")
                 notificationsCenter.showNotification(
                     channelId = CHANNEL_ID,

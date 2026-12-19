@@ -16,6 +16,9 @@ import my.noveldoksuha.coreui.states.NotificationsCenter
 import my.noveldoksuha.coreui.states.removeProgressBar
 import my.noveldoksuha.coreui.states.text
 import my.noveldoksuha.coreui.states.title
+import my.noveldokusha.core.Response
+import my.noveldokusha.core.backup.BackupOperation
+import my.noveldokusha.core.backup.BackupProgressTracker
 import my.noveldokusha.core.tryAsResponse
 import my.noveldokusha.core.utils.Extra_Boolean
 import my.noveldokusha.core.utils.Extra_Uri
@@ -31,6 +34,9 @@ internal class BackupDataService : Service() {
 
     @Inject
     lateinit var notificationsCenter: NotificationsCenter
+
+    @Inject
+    lateinit var progressTracker: BackupProgressTracker
 
     private val channelName by lazy { getString(R.string.notification_channel_name_backup) }
     private val channelId = "Backup"
@@ -98,11 +104,19 @@ internal class BackupDataService : Service() {
         val intentData = IntentData(intent)
 
         job = CoroutineScope(Dispatchers.IO).launch {
-            tryAsResponse {
+            progressTracker.start(BackupOperation.BACKUP)
+            val result = tryAsResponse {
                 backupData(intentData.uri, intentData.backupImages, intentData.backupSettings)
-            }.onError {
+            }
+            result.onError {
                 Timber.e(it.exception)
             }
+            val success = result.toSuccessOrNull()?.data == true
+            progressTracker.finish(
+                operation = BackupOperation.BACKUP,
+                success = success,
+                message = if (success) null else getString(R.string.failed_to_make_backup),
+            )
 
             stopSelf(startId)
         }
@@ -123,7 +137,7 @@ internal class BackupDataService : Service() {
         uri: Uri,
         backupImages: Boolean,
         backupSettings: Boolean
-    ) = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(Dispatchers.IO) {
 
         notificationsCenter.showNotification(
             notificationId = notificationId,
@@ -144,38 +158,45 @@ internal class BackupDataService : Service() {
                 removeProgressBar()
                 text = getString(R.string.failed_to_make_backup)
             }
-            return@withContext
+            return@withContext false
         }
 
-        tryAsResponse {
+        var lastPercent = -1
+        val result = tryAsResponse {
             outputStream.use {
                 backupWriter.writeBackup(
                     outputStream = it,
                     backupImages = backupImages,
                     backupSettings = backupSettings,
-                ) { step ->
-                    val textRes = when (step) {
-                        BackupWriter.Step.DATABASE -> R.string.copying_database
-                        BackupWriter.Step.PREFERENCES -> R.string.copying_settings
-                        BackupWriter.Step.IMAGES -> R.string.copying_images
-                    }
-                    notificationsCenter.modifyNotification(
-                        notificationBuilder,
-                        notificationId = notificationId
-                    ) {
-                        text = getString(textRes)
-                    }
-                }
+                    onStep = { step ->
+                        val textRes = when (step) {
+                            BackupWriter.Step.DATABASE -> R.string.copying_database
+                            BackupWriter.Step.PREFERENCES -> R.string.copying_settings
+                            BackupWriter.Step.IMAGES -> R.string.copying_images
+                        }
+                        notificationsCenter.modifyNotification(
+                            notificationBuilder,
+                            notificationId = notificationId
+                        ) {
+                            text = getString(textRes)
+                        }
+                    },
+                    onProgress = { fraction ->
+                        val percent = (fraction.coerceIn(0f, 1f) * 100f).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            notificationsCenter.modifyNotification(
+                                notificationBuilder,
+                                notificationId = notificationId
+                            ) {
+                                setProgress(100, percent, false)
+                            }
+                        }
+                    },
+                )
             }
-        }.onSuccess {
-            notificationsCenter.showNotification(
-                notificationId = "Backup saved success".hashCode(),
-                channelId = channelId,
-                channelName = channelName
-            ) {
-                title = getString(R.string.backup_saved)
-            }
-        }.onError {
+        }
+        result.onError {
             Timber.e(it.exception)
             notificationsCenter.modifyNotification(
                 notificationBuilder,
@@ -185,5 +206,16 @@ internal class BackupDataService : Service() {
                 text = getString(R.string.failed_to_make_backup)
             }
         }
+        val success = result.toSuccessOrNull() != null
+        if (success) {
+            notificationsCenter.showNotification(
+                notificationId = "Backup saved success".hashCode(),
+                channelId = channelId,
+                channelName = channelName
+            ) {
+                title = getString(R.string.backup_saved)
+            }
+        }
+        success
     }
 }

@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import my.noveldokusha.feature.local_database.ChapterWithContext
+import my.noveldokusha.feature.local_database.DownloadedChapter
 import my.noveldokusha.feature.local_database.tables.Chapter
 
 @Dao
@@ -89,4 +90,21 @@ interface ChapterDao {
     """
     )
     fun getChaptersWithContextFlow(bookUrl: String): Flow<List<ChapterWithContext>>
+
+    @Query(
+        """
+        SELECT Chapter.url AS chapterUrl,
+               Chapter.title AS chapterTitle,
+               Chapter.position AS position,
+               Book.url AS bookUrl,
+               Book.title AS bookTitle,
+               COALESCE(LENGTH(CAST(ChapterBody.body AS BLOB)), 0) AS bodyBytes
+        FROM ChapterBody
+        INNER JOIN Chapter ON Chapter.url = ChapterBody.url
+        INNER JOIN Book ON Book.url = Chapter.bookUrl
+        WHERE Chapter.url LIKE 'http://%' OR Chapter.url LIKE 'https://%'
+        ORDER BY Book.title COLLATE NOCASE ASC, Chapter.position ASC
+    """
+    )
+    fun getDownloadedChaptersFlow(): Flow<List<DownloadedChapter>>
 }

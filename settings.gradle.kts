@@ -42,6 +42,7 @@ include(":tooling:epub_importer")
 
 include(":features:reader")
 include(":features:chaptersList")
+include(":features:downloads")
 include(":features:globalSourceSearch")
 
 include(":navigation")

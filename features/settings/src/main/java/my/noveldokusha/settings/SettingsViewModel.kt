@@ -21,14 +21,21 @@ import my.noveldoksuha.coreui.mappers.toTheme
 import my.noveldoksuha.coreui.theme.Themes
 import my.noveldoksuha.data.AppRemoteRepository
 import my.noveldoksuha.data.AppRepository
+import my.noveldoksuha.data.DownloadManager
+import my.noveldoksuha.data.DownloadStatus
 import my.noveldoksuha.interactor.WorkersInteractions
 import my.noveldokusha.core.AppCoroutineScope
 import my.noveldokusha.core.AppFileResolver
 import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
 import my.noveldokusha.core.backup.AutomaticBackupPolicy
+import my.noveldokusha.core.backup.BackupProgress
+import my.noveldokusha.core.backup.BackupProgressTracker
 import my.noveldokusha.core.utils.asMutableStateOf
 import my.noveldokusha.text_translator.domain.TranslationManager
+import my.noveldokusha.tooling.backup_create.BackupFileInfo
+import my.noveldokusha.tooling.backup_create.BackupHistoryRepository
+import my.noveldokusha.tooling.backup_restore.RestoreDataService
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
@@ -45,6 +52,9 @@ internal class SettingsViewModel @Inject constructor(
     private val appRemoteRepository: AppRemoteRepository,
     private val toasty: Toasty,
     private val workersInteractions: WorkersInteractions,
+    private val downloadManager: DownloadManager,
+    private val backupHistoryRepository: BackupHistoryRepository,
+    private val progressTracker: BackupProgressTracker,
 ) : BaseViewModel() {
 
     private val themeId by appPreferences.THEME_ID.state(viewModelScope)
@@ -88,7 +98,14 @@ internal class SettingsViewModel @Inject constructor(
             retention = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_RETENTION.state(
                 viewModelScope
             ),
-        )
+        ),
+        downloadConcurrency = appPreferences.GLOBAL_DOWNLOAD_CONCURRENCY.state(viewModelScope),
+        downloadedCount = mutableStateOf(0),
+        downloadedBytes = mutableStateOf(0L),
+        activeDownloadCount = mutableStateOf(0),
+        backupHistory = mutableStateOf(emptyList()),
+        backupHistoryLoading = mutableStateOf(false),
+        backupProgress = mutableStateOf(BackupProgress()),
     )
 
     init {
@@ -100,6 +117,66 @@ internal class SettingsViewModel @Inject constructor(
                 updateImagesFolderSize()
             }
         }
+        viewModelScope.launch {
+            downloadManager.downloadedChapters.collect { downloaded ->
+                state.downloadedCount.value = downloaded.size
+                state.downloadedBytes.value = downloaded.sumOf { it.bodyBytes.coerceAtLeast(0L) }
+            }
+        }
+        viewModelScope.launch {
+            downloadManager.tasks.collect { tasks ->
+                state.activeDownloadCount.value = tasks.count {
+                    it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED
+                }
+            }
+        }
+        viewModelScope.launch {
+            progressTracker.state.collect { progress ->
+                val wasActive = state.backupProgress.value.active
+                state.backupProgress.value = progress
+                if (wasActive && !progress.active) {
+                    refreshBackupHistory()
+                    updateDatabaseSize()
+                    updateImagesFolderSize()
+                }
+            }
+        }
+        refreshBackupHistory()
+    }
+
+    fun onDownloadConcurrencyChange(concurrency: Int) {
+        appPreferences.GLOBAL_DOWNLOAD_CONCURRENCY.value =
+            concurrency.coerceIn(1, DownloadManager.MAX_CONCURRENCY_LIMIT)
+    }
+
+    fun refreshBackupHistory() {
+        val folderUri = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value
+        viewModelScope.launch {
+            state.backupHistoryLoading.value = true
+            state.backupHistory.value = backupHistoryRepository.listBackups(folderUri)
+            state.backupHistoryLoading.value = false
+        }
+    }
+
+    fun onDeleteBackup(file: BackupFileInfo) {
+        val folderUri = appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value
+        viewModelScope.launch {
+            val deleted = backupHistoryRepository.deleteBackup(folderUri, file.name)
+            if (deleted) {
+                toasty.show(R.string.backup_deleted)
+                refreshBackupHistory()
+            } else {
+                toasty.show(R.string.failed_to_delete_backup)
+            }
+        }
+    }
+
+    fun onRestoreBackup(file: BackupFileInfo) {
+        if (state.backupProgress.value.active) {
+            toasty.show(R.string.backup_in_progress)
+            return
+        }
+        RestoreDataService.start(context, file.uri)
     }
 
     fun downloadTranslationModel(lang: String) {
@@ -193,6 +270,10 @@ internal class SettingsViewModel @Inject constructor(
             toasty.show(R.string.choose_backup_folder_first)
             return
         }
+        if (state.backupProgress.value.active) {
+            toasty.show(R.string.backup_in_progress)
+            return
+        }
         workersInteractions.runBackupNow()
         toasty.show(R.string.creating_backup)
     }
@@ -216,6 +297,7 @@ internal class SettingsViewModel @Inject constructor(
 
         appPreferences.GLOBAL_APP_AUTOMATIC_BACKUP_FOLDER_URI.value = uri.toString()
         state.automaticBackup.folderName.value = resolveBackupFolderName(uri.toString())
+        refreshBackupHistory()
     }
 }
 

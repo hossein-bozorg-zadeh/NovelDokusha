@@ -35,6 +35,7 @@ import my.noveldoksuha.coreui.components.AnimatedTransition
 import my.noveldoksuha.coreui.theme.Theme
 import my.noveldokusha.R
 import my.noveldokusha.catalogexplorer.CatalogExplorerScreen
+import my.noveldokusha.downloads.DownloadsScreen
 import my.noveldokusha.libraryexplorer.LibraryScreen
 import my.noveldokusha.settings.SettingsScreen
 import my.noveldokusha.tooling.epub_importer.EpubImportService
@@ -47,6 +48,7 @@ private data class Page(
 private val pages = listOf(
     Page(iconRes = R.drawable.ic_baseline_home_24, stringRes = R.string.title_library),
     Page(iconRes = R.drawable.ic_baseline_menu_book_24, stringRes = R.string.title_finder),
+    Page(iconRes = R.drawable.ic_baseline_download_24, stringRes = R.string.title_downloads),
     Page(iconRes = R.drawable.ic_twotone_settings_24, stringRes = R.string.title_settings),
 )
 
@@ -78,7 +80,10 @@ open class MainActivity : BaseActivity() {
                             when (it) {
                                 0 -> LibraryScreen()
                                 1 -> CatalogExplorerScreen()
-                                2 -> SettingsScreen()
+                                2 -> DownloadsScreen()
+                                3 -> SettingsScreen(
+                                    onOpenDownloads = { activePageIndex = 2 },
+                                )
                             }
                         }
                     }

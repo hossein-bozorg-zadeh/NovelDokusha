@@ -8,6 +8,7 @@ import coil.ImageLoaderFactory
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.HiltAndroidApp
 import my.noveldokusha.di.HiltAppEntryPoint
+import my.noveldoksuha.data.DownloadManager
 import my.noveldokusha.network.NetworkClient
 import my.noveldokusha.network.ScraperNetworkClient
 import my.noveldokusha.tooling.application_workers.setup.PeriodicWorkersInitializer
@@ -24,12 +25,16 @@ class App : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject
     lateinit var periodicWorkersInitializer: PeriodicWorkersInitializer
 
+    @Inject
+    lateinit var downloadManager: DownloadManager
+
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
         periodicWorkersInitializer.init()
+        downloadManager.start()
     }
 
     override fun newImageLoader(): ImageLoader = when (val networkClient = networkClient) {

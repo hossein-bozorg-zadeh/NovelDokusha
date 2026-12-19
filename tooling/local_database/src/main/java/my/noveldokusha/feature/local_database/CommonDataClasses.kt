@@ -34,3 +34,12 @@ data class ChapterWithContext(
     val downloaded: Boolean,
     val lastReadChapter: Boolean
 )
+
+data class DownloadedChapter(
+    val chapterUrl: String,
+    val chapterTitle: String,
+    val position: Int,
+    val bookUrl: String,
+    val bookTitle: String,
+    val bodyBytes: Long,
+)

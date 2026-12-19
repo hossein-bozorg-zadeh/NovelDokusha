@@ -27,6 +27,12 @@ interface AppDatabase {
     suspend fun vacuum()
 
     /**
+     * Flushes pending write-ahead-log frames into the main database file so
+     * copying the file produces a complete, consistent snapshot.
+     */
+    suspend fun checkpoint()
+
+    /**
      * Execute the whole database calls as an atomic operation
      */
     suspend fun <T> transaction(block: suspend () -> T): T
@@ -80,5 +86,24 @@ internal abstract class AppRoomDatabase : RoomDatabase(), AppDatabase {
 
     override suspend fun vacuum() {
         withContext(Dispatchers.IO) { openHelper.writableDatabase.execSQL("VACUUM") }
+    }
+
+    override suspend fun checkpoint() = withContext(Dispatchers.IO) {
+        // A read-only reader or concurrent writer can make FULL checkpoint
+        // report busy; retry briefly before giving up so backups stay complete.
+        var attempts = 0
+        while (true) {
+            val busy = openHelper.writableDatabase
+                .query("PRAGMA wal_checkpoint(FULL)")
+                .use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getInt(0) else 0
+                }
+            if (busy == 0) break
+            attempts++
+            if (attempts >= 10) {
+                error("Database is busy, could not checkpoint before backup")
+            }
+            kotlinx.coroutines.delay(100)
+        }
     }
 }
