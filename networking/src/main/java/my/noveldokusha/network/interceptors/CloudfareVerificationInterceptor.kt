@@ -1,20 +1,11 @@
 package my.noveldokusha.network.interceptors
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.webkit.CookieManager
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import my.noveldokusha.core.domain.CloudfareVerificationBypassFailedException
+import my.noveldokusha.network.challenge.CloudflareChallengeCoordinator
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -23,20 +14,20 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.coroutines.resume
 
 /**
- * Detects a Cloudflare security verification and solves it in a real WebView.
+ * Detects a Cloudflare security verification and hands it to a visible
+ * [my.noveldokusha.network.challenge.CloudflareChallengeActivity].
  *
- * Detection accepts the modern `cf-mitigated: challenge` marker, which Cloudflare also
- * sends with HTTP 200, in addition to the classic 403/429/503 responses. The 200 variant
- * used to slip through and be parsed as page content, which looked like "the captcha
- * did nothing".
+ * Detection accepts the modern `cf-mitigated: challenge` marker (also sent with
+ * HTTP 200) in addition to 403/429/503 responses from Cloudflare. The previous
+ * implementation used an invisible, unattached WebView: managed challenges
+ * never finished and interactive challenges (Turnstile) could not be completed
+ * at all, so every protected catalog timed out after 30 seconds. The visible
+ * activity lets the user finish either kind of challenge and closes itself as
+ * soon as `cf_clearance` exists.
  *
- * The WebView stays alive until `cf_clearance` is actually present instead of waiting a
- * fixed 20 seconds, so a fast challenge finishes in about a second and a slow one gets up
- * to [CHALLENGE_TIMEOUT_MS]. Locks are per host, so one challenged site no longer stalls
- * every other source in the app.
+ * Locks are per host, so one challenged site does not stall other sources.
  */
 internal class CloudFareVerificationInterceptor(
     @ApplicationContext private val appContext: Context
@@ -44,8 +35,6 @@ internal class CloudFareVerificationInterceptor(
 
     private companion object {
         const val CLEARANCE_COOKIE = "cf_clearance"
-        const val CHALLENGE_TIMEOUT_MS = 30_000L
-        const val POLL_INTERVAL_MS = 250L
         const val BODY_PEEK_BYTES = 4096L
 
         val CHALLENGE_CODES = setOf(403, 429, 503)
@@ -67,7 +56,7 @@ internal class CloudFareVerificationInterceptor(
             return response
         }
 
-        // Solving requires the main thread, so blocking the main thread would deadlock.
+        // Opening the activity requires the main thread, so blocking the main thread would deadlock.
         if (Looper.myLooper() == Looper.getMainLooper()) {
             response.close()
             throw IOException("Cloudflare challenge must be resolved off the main thread")
@@ -77,8 +66,14 @@ internal class CloudFareVerificationInterceptor(
         return lock.withLock {
             response.close()
 
+            clearStaleClearance(request)
+
             val solved = try {
-                runBlocking { solveChallenge(request) }
+                CloudflareChallengeCoordinator.solve(
+                    context = appContext,
+                    url = request.url.toString(),
+                    userAgent = request.header("User-Agent"),
+                )
             } catch (e: IOException) {
                 throw e
             } catch (e: Exception) {
@@ -97,6 +92,28 @@ internal class CloudFareVerificationInterceptor(
             response.close()
             throw CloudfareVerificationBypassFailedException()
         }
+    }
+
+    /**
+     * A clearance bound to an old IP/user agent keeps failing, and domain
+     * cookies need to be cleared on the domain itself as well as host-only.
+     */
+    private fun clearStaleClearance(request: Request) {
+        val host = request.url.host
+        val baseHost = host.removePrefix("www.")
+        val origin = "${request.url.scheme}://$host/"
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        listOf(
+            "$CLEARANCE_COOKIE=; Max-Age=0; path=/",
+            "$CLEARANCE_COOKIE=; Max-Age=0; path=/; domain=$host",
+            "$CLEARANCE_COOKIE=; Max-Age=0; path=/; domain=.$host",
+            "$CLEARANCE_COOKIE=; Max-Age=0; path=/; domain=$baseHost",
+            "$CLEARANCE_COOKIE=; Max-Age=0; path=/; domain=.$baseHost",
+        ).distinct().forEach { cookie ->
+            runCatching { cookieManager.setCookie(origin, cookie) }
+        }
+        cookieManager.flush()
     }
 
     private fun isChallenge(response: Response): Boolean {
@@ -131,85 +148,4 @@ internal class CloudFareVerificationInterceptor(
             false
         }
     }
-
-    private suspend fun solveChallenge(request: Request): Boolean = withContext(Dispatchers.Main) {
-        val url = request.url.toString()
-        val cookieManager = CookieManager.getInstance().also { it.setAcceptCookie(true) }
-        val userAgent = request.header("User-Agent")
-            ?: WebSettings.getDefaultUserAgent(appContext)
-
-        // A clearance bound to an old IP or user agent keeps failing. Drop it before solving.
-        cookieManager.setCookie(url, "$CLEARANCE_COOKIE=; Max-Age=0; path=/")
-
-        suspendCancellableCoroutine { continuation ->
-            val webView = createWebView(userAgent, cookieManager)
-            val handler = Handler(Looper.getMainLooper())
-            var pageFinished = false
-            var settled = false
-
-            fun settle(solved: Boolean) {
-                if (settled) return
-                settled = true
-                handler.removeCallbacksAndMessages(null)
-                cookieManager.flush()
-                webView.webViewClient = WebViewClient()
-                webView.stopLoading()
-                webView.destroy()
-                if (continuation.isActive) {
-                    continuation.resume(solved)
-                }
-            }
-
-            webView.webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, pageUrl: String) {
-                    pageFinished = true
-                }
-            }
-
-            val deadline = SystemClock.uptimeMillis() + CHALLENGE_TIMEOUT_MS
-            val poll = object : Runnable {
-                override fun run() {
-                    if (settled) return
-                    val hasClearance = hasClearance(cookieManager.getCookie(url))
-                    if (hasClearance && pageFinished) {
-                        return settle(true)
-                    }
-                    if (SystemClock.uptimeMillis() >= deadline) {
-                        return settle(hasClearance)
-                    }
-                    handler.postDelayed(this, POLL_INTERVAL_MS)
-                }
-            }
-
-            continuation.invokeOnCancellation { handler.post { settle(false) } }
-
-            Timber.d("Solving Cloudflare challenge on $url")
-            handler.postDelayed(poll, POLL_INTERVAL_MS)
-            webView.loadUrl(
-                url,
-                request.headers.toMultimap().mapValues { it.value.firstOrNull().orEmpty() }
-            )
-        }
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createWebView(userAgent: String, cookieManager: CookieManager): WebView =
-        WebView(appContext).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            settings.userAgentString = userAgent
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            cookieManager.setAcceptThirdPartyCookies(this, true)
-        }
-
-    private fun hasClearance(cookieHeader: String?): Boolean =
-        cookieHeader
-            ?.split(';')
-            ?.asSequence()
-            ?.map { it.trim() }
-            ?.firstOrNull { it.startsWith("$CLEARANCE_COOKIE=") }
-            ?.substringAfter('=')
-            ?.isNotBlank() == true
 }

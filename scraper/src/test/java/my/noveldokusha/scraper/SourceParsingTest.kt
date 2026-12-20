@@ -1,12 +1,10 @@
 package my.noveldokusha.scraper
 
-import my.noveldokusha.scraper.sources._1stKissNovel
 import my.noveldokusha.scraper.sources.ScribbleHub
 import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.ReadNovelFull
 import my.noveldokusha.scraper.sources.NovelUpdates
-import my.noveldokusha.scraper.sources.Wuxia
 import my.noveldokusha.scraper.sources.WuxiaSpot
 import my.noveldokusha.scraper.sources.WuxiaWorldEU
 import my.noveldokusha.scraper.sources.WuxiaWorld
@@ -281,15 +279,6 @@ class SourceParsingTest {
     }
 
     @Test
-    fun `wuxia reports a missing novel id instead of crashing`() = runBlocking {
-        val source = Wuxia(TestNetworkClient("<html><body>no chapters</body></html>"))
-
-        val response = source.getChapterList("https://www.wuxia.blog/novel/x")
-
-        assertTrue(response is Response.Error)
-    }
-
-    @Test
     fun `novelupdates reports a missing novel id instead of crashing`() = runBlocking {
         val source = NovelUpdates(TestNetworkClient("<html><body>no form</body></html>"))
 
@@ -440,136 +429,6 @@ class SourceParsingTest {
 
         assertEquals(2, chapters.size)
         assertEquals(2, client.requestedUrls.size)
-    }
-
-    @Test
-    fun `1stkissnovel prefers the chapter list on the book page`() = runBlocking {
-        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
-        val client = TestNetworkClient(fixtureText("1stkissnovel_book.html"))
-
-        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
-
-        assertEquals(
-            listOf("Chapter 1: The Fallen Crown", "Chapter 2: A Silent Oath", "Chapter 3: The Ancient Gate"),
-            chapters.map { it.title }
-        )
-        assertEquals(
-            "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/chapter-1/",
-            chapters[0].url
-        )
-        assertEquals(listOf(bookUrl), client.requestedUrls)
-    }
-
-    @Test
-    fun `1stkissnovel falls back to the ajax chapter endpoint`() = runBlocking {
-        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
-        val client = TestNetworkClient("") { url ->
-            if (url.endsWith("/ajax/chapters")) {
-                fixtureText("1stkissnovel_ajax_chapters.html")
-            } else {
-                "<html><body><div class=\"listing-chapters_wrap\"></div></body></html>"
-            }
-        }
-
-        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
-
-        assertEquals(
-            listOf("Chapter 1: The Fallen Crown", "Chapter 2: A Silent Oath", "Chapter 3: The Ancient Gate"),
-            chapters.map { it.title }
-        )
-        assertEquals(
-            listOf(bookUrl, "${bookUrl}ajax/chapters"),
-            client.requestedUrls
-        )
-    }
-
-    @Test
-    fun `1stkissnovel follows book page pagination and keeps reading order`() = runBlocking {
-        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
-        val page2Url = "${bookUrl}page/2/"
-        val client = TestNetworkClient("") { url ->
-            when (url) {
-                bookUrl -> fixtureText("1stkissnovel_book_paginated_page1.html")
-                page2Url -> fixtureText("1stkissnovel_book_paginated_page2.html")
-                else -> ""
-            }
-        }
-
-        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
-
-        assertEquals(
-            listOf(
-                "Chapter 1: The Fallen Crown",
-                "Chapter 2: A Silent Oath",
-                "Chapter 3: The Ancient Gate",
-                "Chapter 4: Ashes of the Court",
-                "Chapter 5: The Broken Seal",
-            ),
-            chapters.map { it.title }
-        )
-        assertEquals(listOf(bookUrl, page2Url), client.requestedUrls)
-    }
-
-    @Test
-    fun `1stkissnovel resolves relative nextpostslink pagination`() = runBlocking {
-        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
-        val page2Url = "${bookUrl}page/2/"
-        val client = TestNetworkClient("") { url ->
-            when (url) {
-                bookUrl -> """
-                    <html><body>
-                    <ul class="main version-chap">
-                        <li class="wp-manga-chapter">
-                            <a href="${bookUrl}chapter-2/">Chapter 2: A Silent Oath</a>
-                        </li>
-                    </ul>
-                    <div class="wp-pagenavi">
-                        <a class="nextpostslink" href="/novel/the-rise-of-the-demon-king/page/2/">Next</a>
-                    </div>
-                    </body></html>
-                """.trimIndent()
-                page2Url -> """
-                    <html><body>
-                    <ul class="main version-chap">
-                        <li class="wp-manga-chapter">
-                            <a href="${bookUrl}chapter-1/">Chapter 1: The Fallen Crown</a>
-                        </li>
-                    </ul>
-                    </body></html>
-                """.trimIndent()
-                else -> ""
-            }
-        }
-
-        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
-
-        assertEquals(
-            listOf("Chapter 1: The Fallen Crown", "Chapter 2: A Silent Oath"),
-            chapters.map { it.title }
-        )
-        assertEquals(listOf(bookUrl, page2Url), client.requestedUrls)
-    }
-
-    @Test
-    fun `1stkissnovel ignores pagination that points back to the current page`() = runBlocking {
-        val bookUrl = "https://1stkissnovel.org/novel/the-rise-of-the-demon-king/"
-        val client = TestNetworkClient("") {
-            """
-            <html><body>
-            <ul class="main version-chap">
-                <li class="wp-manga-chapter">
-                    <a href="https://1stkissnovel.org/novel/the-rise-of-the-demon-king/chapter-1/">Chapter 1: The Fallen Crown</a>
-                </li>
-            </ul>
-            <div class="nav-links"><a class="next page-numbers" href="$bookUrl">Next</a></div>
-            </body></html>
-            """.trimIndent()
-        }
-
-        val chapters = (_1stKissNovel(client).getChapterList(bookUrl) as Response.Success).data
-
-        assertEquals(listOf("Chapter 1: The Fallen Crown"), chapters.map { it.title })
-        assertEquals(listOf(bookUrl), client.requestedUrls)
     }
 
     private fun fixtureText(name: String): String =

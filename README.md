@@ -24,8 +24,11 @@ Additions on top of upstream:
 - Redesigned Settings: grouped sections for library, downloads, backups,
   sources and reading, with the most used actions surfaced first.
 - Networking: automatic retries (search POSTs included), per-host throttling,
-  Cloudflare challenge handling and cancellable requests. Sources that were
-  dead or unreachable without JavaScript were removed.
+  Cloudflare challenge handling and cancellable requests. Supported catalogs
+  protected by a Cloudflare managed or interactive challenge open a visible
+  verification screen that closes automatically once cleared. Sources that
+  were dead, parked or unreachable without JavaScript were removed (latest:
+  1stKissNovel, BestLightNovel, Box Novel, Korean Novels MTL and Wuxia).
 - **Settings → Sources → Check sources** exercises every remote source
   (catalog, table of contents, first chapter text) and produces a copyable
   report, so a broken selector shows up in the app instead of in the reader.
@@ -41,9 +44,6 @@ Additions on top of upstream:
   final outcome. JVM tests cover the settings codec, backup archive
   writer/reader and restore plan, including legacy archives without
   `preferences.json`.
-- **1stKissNovel** reads the chapter list from the book page first, follows
-  explicit table-of-contents pagination for long books, and falls back to the
-  AJAX chapters endpoint when the page is blocked or empty.
 - Offline fixture tests for new and reworked sources. See
   [`scraper/SOURCES.md`](scraper/SOURCES.md) for how a source is added or fixed.
 

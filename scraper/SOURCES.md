@@ -7,9 +7,23 @@ rendered (or have a JSON API) to be a good fit.
 
 ## Audit log
 
-Last live audit: 2026-12-14. Catalogs, book pages and chapters were probed from
+Last live audit: 2026-12-20. Catalogs, book pages and chapters were probed from
 this machine (and cross-checked with public HTTP checks when the local network
 was the suspect). What changed:
+
+- **Removed in 2.3.8 — domains parked at ParkLogic (no content):** 1stKissNovel
+  (`1stkissnovel.org`), BestLightNovel (`bestlightnovel.com`), Box Novel
+  (`boxnovel.com`) and Korean Novels MTL (`koreanmtl.online`) all serve the
+  same JS redirect page to `router.parklogic.com`. **Wuxia** (`wuxia.blog`)
+  redirects to a dead `ww38.wuxia.blog` host. Their source files, strings and
+  fixtures were removed.
+- **Cloudflare-protected catalogs in 2.3.8:** Royal Road, Novel Updates,
+  Light Novel World, NovelHall, Scribble Hub and WuxiaSpot are live but
+  challenged (managed or interactive challenge). The invisible WebView used
+  before timed out, so challenges now open an interactive verification screen
+  that closes once `cf_clearance` is present. The catalogs reported OK from
+  the device (Light Novel Translations, Read Novel Full, Wuxia World,
+  WuxiaWorld EU) and WuxiaSpot's live markup are unchanged.
 
 - **Wuxia World** was rebuilt on Next.js. Rewritten for `/novels-list`
   (`?search=` for search), `/novel/<slug>`, `/novel/<slug>/chapters` for the

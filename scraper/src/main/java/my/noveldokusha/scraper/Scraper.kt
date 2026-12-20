@@ -3,9 +3,6 @@ package my.noveldokusha.scraper
 import my.noveldokusha.network.NetworkClient
 import my.noveldokusha.scraper.databases.BakaUpdates
 import my.noveldokusha.scraper.databases.NovelUpdates
-import my.noveldokusha.scraper.sources.BestLightNovel
-import my.noveldokusha.scraper.sources.BoxNovel
-import my.noveldokusha.scraper.sources.KoreanNovelsMTL
 import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.LocalSource
@@ -15,11 +12,9 @@ import my.noveldokusha.scraper.sources.Reddit
 import my.noveldokusha.scraper.sources.RoyalRoad
 import my.noveldokusha.scraper.sources.ScribbleHub
 import my.noveldokusha.scraper.sources.Sousetsuka
-import my.noveldokusha.scraper.sources.Wuxia
 import my.noveldokusha.scraper.sources.WuxiaWorld
 import my.noveldokusha.scraper.sources.WuxiaWorldEU
 import my.noveldokusha.scraper.sources.WuxiaSpot
-import my.noveldokusha.scraper.sources._1stKissNovel
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,18 +35,13 @@ class Scraper @Inject constructor(
         RoyalRoad(networkClient),
         my.noveldokusha.scraper.sources.NovelUpdates(networkClient),
         Reddit(),
-        Wuxia(networkClient),
-        BestLightNovel(networkClient),
-        _1stKissNovel(networkClient),
         Sousetsuka(),
-        BoxNovel(networkClient),
         LightNovelWorld(networkClient),
         NovelHall(networkClient),
         WuxiaWorld(networkClient),
         WuxiaWorldEU(networkClient),
         WuxiaSpot(networkClient),
         ScribbleHub(networkClient),
-        KoreanNovelsMTL(networkClient),
     )
 
     val sourcesCatalogsList = sourcesList.filterIsInstance<SourceInterface.Catalog>()

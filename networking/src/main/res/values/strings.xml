@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloudflare_challenge_title">Verifying %1$s</string>
+    <string name="cloudflare_challenge_message">Complete the security check to continue. This window closes automatically once verified.</string>
+    <string name="cloudflare_challenge_cancel">Cancel</string>
+</resources>

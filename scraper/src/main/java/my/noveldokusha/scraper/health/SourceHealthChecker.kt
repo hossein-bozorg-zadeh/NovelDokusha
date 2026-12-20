@@ -142,8 +142,10 @@ class SourceHealthChecker(
     }
 
     companion object {
-        const val CATALOG_TIMEOUT_MS = 30_000L
-        const val CHAPTERS_TIMEOUT_MS = 45_000L
-        const val CHAPTER_TIMEOUT_MS = 30_000L
+        // Cloudflare challenges can take up to 45 seconds while the user
+        // completes verification, so each stage needs headroom above that.
+        const val CATALOG_TIMEOUT_MS = 60_000L
+        const val CHAPTERS_TIMEOUT_MS = 75_000L
+        const val CHAPTER_TIMEOUT_MS = 60_000L
     }
 }
