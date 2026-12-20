@@ -2,7 +2,6 @@ package my.noveldokusha.scraper
 
 import my.noveldokusha.scraper.sources._1stKissNovel
 import my.noveldokusha.scraper.sources.ScribbleHub
-import my.noveldokusha.scraper.sources.IndoWebnovel
 import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.ReadNovelFull
@@ -441,29 +440,6 @@ class SourceParsingTest {
 
         assertEquals(2, chapters.size)
         assertEquals(2, client.requestedUrls.size)
-    }
-
-    @Test
-    fun `indowebnovel reads chapters oldest first`() = runBlocking {
-        val source = IndoWebnovel(TestNetworkClient(fixtureText("indowebnovel_book.html")))
-
-        val chapters = (source.getChapterList("https://indowebnovel.id/series/never-die-extra/") as Response.Success).data
-
-        assertEquals(2, chapters.size)
-        assertTrue(chapters[0].url.endsWith("never-die-extra-chapter-499-bahasa-indonesia/"))
-        assertTrue(chapters[1].url.endsWith("never-die-extra-chapter-500-bahasa-indonesia/"))
-    }
-
-    @Test
-    fun `indowebnovel reads chapter title and text`() = runBlocking {
-        val source = IndoWebnovel(TestNetworkClient(""))
-        val doc = load("indowebnovel_chapter.html")
-
-        assertEquals(
-            "Never Die Extra – Chapter 1: Prologue. Evan D. Sherden, Dream Bahasa Indonesia",
-            source.getChapterTitle(doc)
-        )
-        assertTrue(source.getChapterText(doc).contains("Suatu hari di bulan Maret"))
     }
 
     @Test

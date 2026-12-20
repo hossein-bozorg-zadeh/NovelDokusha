@@ -15,9 +15,6 @@ was the suspect). What changed:
   (`?search=` for search), `/novel/<slug>`, `/novel/<slug>/chapters` for the
   table of contents (paginated, 50 chapters per page) and
   `article.chapter-content .content-rendered` for text. Covered by fixtures.
-- **Indo Webnovel** chapter titles moved to `h2.title-chapter` and the text
-  now lives in `#content` (the old `.adsads` selector matched nothing), so
-  both were updated and covered by fixtures.
 - **WuxiaWorld EU** needed no changes: `#synopsis-text`,
   `ol[aria-label="Chapters of <title>"]`, `h1.reader-title` and
   `#chapter-content` all still match the live pages.
@@ -26,8 +23,10 @@ was the suspect). What changed:
   chapter lists. The source now walks `section.lnt-volume` and
   `lnt_volume`/`lnt_page` so the TOC is complete instead of stopping after the
   first inline volume.
-- **Meio Novel** moved from `meionovel.id` to `meionovels.com`; the source was
-  updated to the new domain.
+- **Removed in 2.3.7 — English-only catalogs:** Indo Webnovel, Baca Lightnovel,
+  Sakura Novel and Meio Novel were dropped because their content is Indonesian.
+  This fork only ships English-language novel sources; new sources must declare
+  `LanguageCode.ENGLISH` (or no language for the local source).
 - **Removed** because the site is gone or unreachable everywhere:
   Novelku, Saikai, MoreNovel, Read Light Novel (parked domain), WbNovel (HTTP
   500 on every page), NovelBin (HTTP 503) and MTLNovel (connection timeout).

@@ -12,7 +12,17 @@ Search from a large catalog of content, open your pick and just enjoy.
 
 Additions on top of upstream:
 
+- English-only source catalog: non-English sources (Indo Webnovel, Baca
+  Lightnovel, Sakura Novel and Meio Novel) were removed, so Finder and source
+  search only return English-language novels.
 - New sources: WuxiaWorld EU, WuxiaSpot and Scribble Hub.
+- Downloads tab with a live queue: chapters are queued per book, progress and
+  failures are shown per chapter, downloads survive navigation, and already
+  saved chapters are skipped.
+- Backup history: every automatic or manual backup is listed with its size,
+  result and location; manual backups are never pruned by retention.
+- Redesigned Settings: grouped sections for library, downloads, backups,
+  sources and reading, with the most used actions surfaced first.
 - Networking: automatic retries (search POSTs included), per-host throttling,
   Cloudflare challenge handling and cancellable requests. Sources that were
   dead or unreachable without JavaScript were removed.
