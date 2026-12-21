@@ -55,6 +55,9 @@ class AppPreferences @Inject constructor(
     val READER_FONT_FAMILY = object : Preference<String>("READER_FONT_FAMILY") {
         override var value by SharedPreference_String(name, preferences, "serif")
     }
+    val READER_LINE_SPACING = object : Preference<Float>("READER_LINE_SPACING") {
+        override var value by SharedPreference_Float(name, preferences, 1.3f)
+    }
     val READER_TEXT_TO_SPEECH_VOICE_ID =
         object : Preference<String>("READER_TEXT_TO_SPEECH_VOICE_ID") {
             override var value by SharedPreference_String(name, preferences, "")
@@ -122,6 +125,13 @@ class AppPreferences @Inject constructor(
             name,
             preferences,
             TernaryState.Inverse
+        ) { enumValueOf(it) }
+    }
+    val LIBRARY_SORT_ORDER = object : Preference<LibrarySortOrder>("LIBRARY_SORT_ORDER") {
+        override var value by SharedPreference_Enum(
+            name,
+            preferences,
+            LibrarySortOrder.LAST_READ_DESC
         ) { enumValueOf(it) }
     }
     val BOOKS_LIST_LAYOUT_MODE = object : Preference<ListLayoutMode>("BOOKS_LIST_LAYOUT_MODE") {

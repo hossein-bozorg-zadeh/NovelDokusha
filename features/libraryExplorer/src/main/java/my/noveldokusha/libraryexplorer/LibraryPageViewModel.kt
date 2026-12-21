@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -14,7 +13,6 @@ import my.noveldoksuha.data.AppRepository
 import my.noveldoksuha.interactor.WorkersInteractions
 import my.noveldokusha.core.Toasty
 import my.noveldokusha.core.appPreferences.AppPreferences
-import my.noveldokusha.core.appPreferences.TernaryState
 import my.noveldokusha.core.domain.LibraryCategory
 import my.noveldokusha.core.utils.toState
 import javax.inject.Inject
@@ -25,42 +23,31 @@ internal class LibraryPageViewModel @Inject constructor(
     private val preferences: AppPreferences,
     private val toasty: Toasty,
     private val workersInteractions: WorkersInteractions,
-
 ) : BaseViewModel() {
     var isPullRefreshing by mutableStateOf(false)
     val listReading by createPageList(isShowCompleted = false)
     val listCompleted by createPageList(isShowCompleted = true)
 
+    init {
+        viewModelScope.launch {
+            workersInteractions.libraryUpdatesRunning().collect {
+                isPullRefreshing = it
+            }
+        }
+    }
+
     private fun createPageList(isShowCompleted: Boolean) = appRepository.libraryBooks
         .getBooksInLibraryWithContextFlow
         .map { it.filter { book -> book.book.completed == isShowCompleted } }
         .combine(preferences.LIBRARY_FILTER_READ.flow()) { list, filterRead ->
-            when (filterRead) {
-                TernaryState.Active -> list.filter { it.chaptersCount == it.chaptersReadCount }
-                TernaryState.Inverse -> list.filter { it.chaptersCount != it.chaptersReadCount }
-                TernaryState.Inactive -> list
-            }
-        }.combine(preferences.LIBRARY_SORT_LAST_READ.flow()) { list, sortRead ->
-            when (sortRead) {
-                TernaryState.Active -> list.sortedByDescending { it.book.lastReadEpochTimeMilli }
-                TernaryState.Inverse -> list.sortedBy { it.book.lastReadEpochTimeMilli }
-                TernaryState.Inactive -> list
-            }
+            applyLibraryReadFilter(list, filterRead)
+        }
+        .combine(preferences.LIBRARY_SORT_ORDER.flow()) { list, sortOrder ->
+            sortLibraryBooks(list, sortOrder)
         }
         .toState(viewModelScope, listOf())
 
-
-    private fun showLoadingSpinner() {
-        viewModelScope.launch {
-            // Keep for 3 seconds so the user can notice the refresh has been triggered.
-            isPullRefreshing = true
-            delay(3000L)
-            isPullRefreshing = false
-        }
-    }
-
     fun onLibraryCategoryRefresh(libraryCategory: LibraryCategory) {
-        showLoadingSpinner()
         toasty.show(R.string.updating_library_notice)
         workersInteractions.checkForLibraryUpdates(libraryCategory)
     }

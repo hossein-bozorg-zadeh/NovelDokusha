@@ -9,9 +9,10 @@ import android.widget.AbsListView
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,6 +50,7 @@ import my.noveldokusha.features.reader.domain.indexOfReaderItem
 import my.noveldokusha.features.reader.tools.FontsLoader
 import my.noveldokusha.features.reader.ui.ReaderScreen
 import my.noveldokusha.features.reader.ui.ReaderViewHandlersActions
+import my.noveldokusha.feature.local_database.BookMetadata
 import my.noveldokusha.navigation.NavigationRoutes
 import my.noveldokusha.reader.R
 import my.noveldokusha.reader.databinding.ActivityReaderBinding
@@ -98,6 +100,7 @@ class ReaderActivity : BaseActivity() {
                 viewModel.bookUrl,
                 currentTextSelectability = { appPreferences.READER_SELECTABLE_TEXT.value },
                 currentFontSize = { appPreferences.READER_FONT_SIZE.value },
+                currentLineSpacing = { appPreferences.READER_LINE_SPACING.value },
                 currentTypeface = { fontsLoader.getTypeFaceNORMAL(appPreferences.READER_FONT_FAMILY.value) },
                 currentTypefaceBold = { fontsLoader.getTypeFaceBOLD(appPreferences.READER_FONT_FAMILY.value) },
                 currentSpeakerActiveItem = { viewModel.readerSpeaker.currentTextPlaying.value },
@@ -245,6 +248,11 @@ class ReaderActivity : BaseActivity() {
             .asLiveData()
             .observe(this) { viewAdapter.listView.notifyDataSetChanged() }
 
+        // Notify manually line spacing changed for list view
+        snapshotFlow { viewModel.state.settings.style.lineSpacing.value }.drop(1)
+            .asLiveData()
+            .observe(this) { viewAdapter.listView.notifyDataSetChanged() }
+
         // Notify manually selectable text changed for list view
         snapshotFlow { viewModel.state.settings.isTextSelectable.value }.drop(1)
             .asLiveData()
@@ -267,6 +275,7 @@ class ReaderActivity : BaseActivity() {
                     state = viewModel.state,
                     onTextFontChanged = { appPreferences.READER_FONT_FAMILY.value = it },
                     onTextSizeChanged = { appPreferences.READER_FONT_SIZE.value = it },
+                    onLineSpacingChanged = { appPreferences.READER_LINE_SPACING.value = it },
                     onSelectableTextChange = { appPreferences.READER_SELECTABLE_TEXT.value = it },
                     onKeepScreenOn = { appPreferences.READER_KEEP_SCREEN_ON.value = it },
                     onFollowSystem = { appPreferences.THEME_FOLLOW_SYSTEM.value = it },
@@ -282,17 +291,42 @@ class ReaderActivity : BaseActivity() {
                             navigationRoutes.webView(this, url = url).let(::startActivity)
                         }
                     },
+                    onPreviousChapter = viewModel::goToPreviousChapter,
+                    onNextChapter = viewModel::goToNextChapter,
+                    onOpenChaptersList = {
+                        navigationRoutes.chapters(
+                            this,
+                            BookMetadata(
+                                title = viewModel.bookTitle,
+                                url = viewModel.bookUrl
+                            )
+                        ).let(::startActivity)
+                    },
                     readerContent = {
                         AndroidView(factory = { viewBind.root })
                     },
                 )
 
                 if (viewModel.state.showInvalidChapterDialog.value) {
-                    BasicAlertDialog(onDismissRequest = {
+                    val closeInvalidChapter = {
                         viewModel.state.showInvalidChapterDialog.value = false
-                    }) {
-                        Text(stringResource(id = R.string.invalid_chapter))
+                        viewModel.onCloseManually()
+                        finish()
                     }
+                    AlertDialog(
+                        onDismissRequest = closeInvalidChapter,
+                        title = {
+                            Text(stringResource(id = R.string.reader_invalid_chapter_title))
+                        },
+                        text = {
+                            Text(stringResource(id = R.string.reader_invalid_chapter_message))
+                        },
+                        confirmButton = {
+                            TextButton(onClick = closeInvalidChapter) {
+                                Text(stringResource(id = R.string.go_back))
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -518,9 +552,15 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun updateInfoView() {
+        val firstVisiblePosition = viewBind.listView.firstVisiblePosition
         val lastVisiblePosition = viewBind.listView.lastVisiblePosition
-        val itemIndex = viewAdapter.listView.fromPositionToIndex(lastVisiblePosition)
-        viewModel.updateInfoViewTo(itemIndex)
+        for (position in firstVisiblePosition..lastVisiblePosition) {
+            val itemIndex = viewAdapter.listView.fromPositionToIndex(position)
+            val item = viewModel.items.getOrNull(itemIndex) ?: continue
+            if (item !is ReaderItem.Position) continue
+            viewModel.updateInfoViewTo(itemIndex)
+            return
+        }
     }
 
     override fun onPause() {

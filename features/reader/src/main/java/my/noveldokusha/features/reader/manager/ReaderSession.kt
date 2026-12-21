@@ -271,6 +271,18 @@ internal class ReaderSession(
         readingStats.value = stats
     }
 
+    fun goToChapter(chapterIndex: Int) {
+        val target = orderedChapters.getOrNull(chapterIndex) ?: return
+        readerChaptersLoader.reload()
+        readerTextToSpeech.stop()
+        currentChapter = ChapterState(
+            chapterUrl = target.url,
+            chapterItemPosition = 0,
+            offset = 0
+        )
+        readerChaptersLoader.tryLoadRestartedInitial(currentChapter)
+    }
+
     fun markChapterStartAsSeen(chapterUrl: String) {
         readRoutine.setReadStart(chapterUrl = chapterUrl)
     }

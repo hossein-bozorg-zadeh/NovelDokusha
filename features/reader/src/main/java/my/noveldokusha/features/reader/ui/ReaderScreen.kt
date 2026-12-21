@@ -9,14 +9,22 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.automirrored.rounded.NavigateBefore
+import androidx.compose.material.icons.automirrored.rounded.NavigateNext
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.outlined.ColorLens
@@ -27,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -53,6 +62,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import my.noveldoksuha.coreui.theme.ColorAccent
 import my.noveldoksuha.coreui.theme.InternalTheme
 import my.noveldoksuha.coreui.theme.Themes
 import my.noveldoksuha.coreui.theme.colorApp
@@ -78,8 +88,12 @@ internal fun ReaderScreen(
     onThemeSelected: (Themes) -> Unit,
     onTextFontChanged: (String) -> Unit,
     onTextSizeChanged: (Float) -> Unit,
+    onLineSpacingChanged: (Float) -> Unit,
     onPressBack: () -> Unit,
     onOpenChapterInWeb: () -> Unit,
+    onPreviousChapter: () -> Unit,
+    onNextChapter: () -> Unit,
+    onOpenChaptersList: () -> Unit,
     readerContent: @Composable (paddingValues: PaddingValues) -> Unit,
 ) {
     // Capture back action when viewing info
@@ -127,31 +141,75 @@ internal fun ReaderScreen(
                                 }
                             },
                             actions = {
+                                IconButton(onClick = onOpenChaptersList) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.LibraryBooks,
+                                        stringResource(R.string.reader_chapters_list)
+                                    )
+                                }
                                 IconButton(onClick = onOpenChapterInWeb) {
-                                    Icon(Icons.Filled.Public, null)
+                                    Icon(
+                                        Icons.Filled.Public,
+                                        stringResource(R.string.open_the_web_view)
+                                    )
                                 }
                             }
                         )
-                        Column(
+                        val currentChapter = state.readerInfo.chapterCurrentNumber.value
+                        val chapterCount = state.readerInfo.chaptersCount.value
+                        val progress = state.readerInfo.chapterPercentageProgress.value
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .padding(bottom = 8.dp)
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 4.dp),
                         ) {
-                            Text(
-                                text = stringResource(
-                                    id = R.string.chapter_x_over_n,
-                                    state.readerInfo.chapterCurrentNumber.value,
-                                    state.readerInfo.chaptersCount.value,
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Text(
-                                text = stringResource(
-                                    id = R.string.progress_x_percentage,
-                                    state.readerInfo.chapterPercentageProgress.value
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                            IconButton(
+                                onClick = onPreviousChapter,
+                                enabled = currentChapter > 1,
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.NavigateBefore,
+                                    stringResource(R.string.reader_previous_chapter)
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(
+                                            id = R.string.chapter_x_of_y,
+                                            currentChapter,
+                                            chapterCount,
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            id = R.string.progress_x_percentage,
+                                            progress
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                LinearProgressIndicator(
+                                    progress = { (progress / 100f).coerceIn(0f, 1f) },
+                                    color = ColorAccent,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            IconButton(
+                                onClick = onNextChapter,
+                                enabled = chapterCount > 0 && currentChapter < chapterCount,
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.NavigateNext,
+                                    stringResource(R.string.reader_next_chapter)
+                                )
+                            }
                         }
                         HorizontalDivider()
                     }
@@ -177,6 +235,7 @@ internal fun ReaderScreen(
                         settings = state.settings,
                         onTextFontChanged = onTextFontChanged,
                         onTextSizeChanged = onTextSizeChanged,
+                        onLineSpacingChanged = onLineSpacingChanged,
                         onSelectableTextChange = onSelectableTextChange,
                         onFollowSystem = onFollowSystem,
                         onThemeSelected = onThemeSelected,
@@ -327,6 +386,7 @@ private fun ViewsPreview(
         currentTheme = remember { mutableStateOf(Themes.DARK) },
         textFont = remember { mutableStateOf("Arial") },
         textSize = remember { mutableFloatStateOf(20f) },
+        lineSpacing = remember { mutableFloatStateOf(1.3f) },
     )
 
     InternalTheme {
@@ -354,11 +414,15 @@ private fun ViewsPreview(
                 ),
                 onTextSizeChanged = {},
                 onTextFontChanged = {},
+                onLineSpacingChanged = {},
                 onSelectableTextChange = {},
                 onFollowSystem = {},
                 onThemeSelected = {},
                 onPressBack = {},
                 onOpenChapterInWeb = {},
+                onPreviousChapter = {},
+                onNextChapter = {},
+                onOpenChaptersList = {},
                 readerContent = {},
                 onKeepScreenOn = {},
                 onFullScreen = {},

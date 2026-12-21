@@ -58,6 +58,9 @@ internal fun LibraryScreenBody(
     tabs: List<LibraryTab>,
     innerPadding: PaddingValues,
     topAppBarState: TopAppBarState,
+    searchQuery: String,
+    hasActiveFilters: Boolean,
+    onClearAll: () -> Unit,
     onBookClick: (BookWithContext) -> Unit,
     onBookLongClick: (BookWithContext) -> Unit,
     viewModel: LibraryPageViewModel = viewModel()
@@ -66,7 +69,7 @@ internal fun LibraryScreenBody(
 
     val pagerState = rememberPagerState(
         initialPage = 0,
-        initialPageOffsetFraction = 0f ,
+        initialPageOffsetFraction = 0f,
         pageCount = { tabsSizeUpdated.value }
     )
     val scope = rememberCoroutineScope()
@@ -122,12 +125,17 @@ internal fun LibraryScreenBody(
                 state = pagerState,
                 verticalAlignment = Alignment.Top,
             ) { page ->
-                val list = when (tabs[page].category) {
+                val baseList = when (tabs[page].category) {
                     LibraryCategory.DEFAULT -> viewModel.listReading
                     LibraryCategory.COMPLETED -> viewModel.listCompleted
                 }
+                val list = filterLibraryBooksByTitle(baseList, searchQuery)
                 LibraryPageBody(
                     list = list,
+                    totalCount = baseList.size,
+                    searchQuery = searchQuery,
+                    hasActiveFilters = hasActiveFilters,
+                    onClearAll = onClearAll,
                     onClick = onBookClick,
                     onLongClick = onBookLongClick
                 )

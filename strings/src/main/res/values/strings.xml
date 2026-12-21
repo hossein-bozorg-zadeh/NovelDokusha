@@ -125,7 +125,7 @@
     <string name="adding_images">Adding images</string>
     <string name="data_restored">Data restored</string>
     <string name="completed">Completed</string>
-    <string name="library_tab_default">Default</string>
+    <string name="library_tab_default">Reading</string>
     <string name="loading_data">Loading data</string>
     <string name="pin_or_unpin_source">Pin or unpin source</string>
     <string name="allow_text_selection">Text selection</string>
@@ -359,4 +359,60 @@
     <string name="backup_choose_folder_to_see_history">No folder selected</string>
     <string name="backup_in_progress">A backup or restore is already running</string>
     <string name="settings_back">Back</string>
+
+    <!-- Library UX -->
+    <string name="search_library">Search library</string>
+    <string name="library_show">Show</string>
+    <string name="library_show_all">All</string>
+    <string name="library_show_unread">Unread</string>
+    <string name="library_show_finished">Finished</string>
+    <string name="library_sort_last_read_newest">Last read (newest)</string>
+    <string name="library_sort_last_read_oldest">Last read (oldest)</string>
+    <string name="library_sort_title_az">Title (A–Z)</string>
+    <string name="library_sort_title_za">Title (Z–A)</string>
+    <string name="reset_filters">Reset</string>
+    <string name="library_result_count">%1$d of %2$d books</string>
+    <string name="filters_active">Filters active</string>
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="library_empty_message">Add books from Finder or import an EPUB to get started.</string>
+    <string name="library_no_matches_title">No books match</string>
+    <string name="library_no_matches_message">Try a different search or clear your filters.</string>
+    <string name="library_chapters_progress">%1$d / %2$d chapters</string>
+    <string name="reading_progress_chapters">%1$d of %2$d chapters read</string>
+    <string name="open_book">Open book</string>
+    <string name="add_to_library">Add to library</string>
+    <string name="remove_from_library">Remove from library</string>
+    <string name="remove">Remove</string>
+    <string name="remove_book_confirm_title">Remove this book from your library?</string>
+    <string name="remove_book_confirm_text">It will be removed from your library. You can add it again later from Finder.</string>
+
+    <!-- Reader UX -->
+    <string name="chapter_x_of_y">Chapter %1$d of %2$d</string>
+    <string name="reader_previous_chapter">Previous chapter</string>
+    <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_chapters_list">Chapters list</string>
+    <string name="reader_line_spacing">Line spacing</string>
+    <string name="reader_font">Font</string>
+    <string name="reader_decrease_text_size">Decrease text size</string>
+    <string name="reader_increase_text_size">Increase text size</string>
+    <string name="reader_follow_system_theme_hint">Using the system theme. Turn off Follow system to choose a theme.</string>
+    <string name="reader_text_selection_description">Select and copy text while reading</string>
+    <string name="reader_keep_screen_on_description">Prevent the screen from turning off</string>
+    <string name="reader_full_screen_description">Hide status and navigation bars while reading</string>
+    <string name="reader_invalid_chapter_title">Can\'t open this chapter</string>
+    <string name="reader_invalid_chapter_message">This chapter could not be found in the book. Go back and pick another chapter.</string>
+    <string name="go_back">Go back</string>
+
+    <!-- Chapters UX -->
+    <string name="search_chapters">Search chapters</string>
+    <string name="chapters_filter_all">All chapters</string>
+    <string name="chapters_filter_unread">Unread</string>
+    <string name="chapters_filter_read">Read</string>
+    <string name="chapters_filter_downloaded">Downloaded</string>
+    <string name="chapters_result_count">%1$d of %2$d chapters</string>
+    <string name="chapters_no_matches">No chapters match your search or filter.</string>
+    <string name="chapters_empty">No chapters yet</string>
+    <string name="chapters_empty_hint">Pull down to refresh and check for chapters.</string>
+    <string name="chapters_sort_ascending">Ascending</string>
+    <string name="chapters_sort_descending">Descending</string>
 </resources>

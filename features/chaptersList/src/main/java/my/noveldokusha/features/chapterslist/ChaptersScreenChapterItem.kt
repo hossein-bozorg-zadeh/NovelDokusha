@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import my.noveldoksuha.coreui.components.AnimatedTransition
@@ -86,7 +87,8 @@ internal fun ChaptersScreenChapterItem(
                     when {
                         lastReadPosition -> Text(
                             stringResource(id = R.string.last_read),
-                            color = ColorNotice
+                            color = ColorNotice,
+                            fontWeight = FontWeight.Bold
                         )
                         read -> Text(stringResource(id = R.string.read))
                         else -> Text("")
@@ -150,9 +152,11 @@ internal fun ChaptersScreenChapterItem(
         },
         colors = ListItemDefaults.colors(
             supportingColor = MaterialTheme.colorScheme.onTertiary,
-            containerColor =
-            if (selected) MaterialTheme.colorApp.tintedSelectedSurface
-            else MaterialTheme.colorScheme.surface
+            containerColor = when {
+                selected -> MaterialTheme.colorApp.tintedSelectedSurface
+                chapterWithContext.lastReadChapter -> MaterialTheme.colorApp.tintedSurface
+                else -> MaterialTheme.colorScheme.surface
+            }
         ),
         modifier = modifier
             .animateContentSize()

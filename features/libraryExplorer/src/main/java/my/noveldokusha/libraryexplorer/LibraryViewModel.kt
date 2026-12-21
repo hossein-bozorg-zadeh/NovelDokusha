@@ -11,6 +11,8 @@ import my.noveldoksuha.coreui.BaseViewModel
 import my.noveldoksuha.coreui.components.BookSettingsDialogState
 import my.noveldoksuha.data.AppRepository
 import my.noveldokusha.core.appPreferences.AppPreferences
+import my.noveldokusha.core.appPreferences.LibrarySortOrder
+import my.noveldokusha.core.appPreferences.TernaryState
 import my.noveldokusha.core.utils.asMutableStateOf
 import javax.inject.Inject
 
@@ -27,14 +29,22 @@ internal class LibraryViewModel @Inject constructor(
     var showBottomSheet by stateHandle.asMutableStateOf("showBottomSheet") { false }
 
     var readFilter by appPreferences.LIBRARY_FILTER_READ.state(viewModelScope)
-    var readSort by appPreferences.LIBRARY_SORT_LAST_READ.state(viewModelScope)
+    var sortOrder by appPreferences.LIBRARY_SORT_ORDER.state(viewModelScope)
 
-    fun readFilterToggle() {
-        readFilter = readFilter.next()
+    val hasActiveFilters: Boolean
+        get() = hasActiveLibraryFilters(readFilter, sortOrder)
+
+    fun selectReadFilter(filter: TernaryState) {
+        readFilter = filter
     }
 
-    fun readSortToggle() {
-        readSort = readSort.next()
+    fun selectSortOrder(order: LibrarySortOrder) {
+        sortOrder = order
+    }
+
+    fun resetFilters() {
+        readFilter = TernaryState.Inactive
+        sortOrder = LibrarySortOrder.LAST_READ_DESC
     }
 
     fun bookCompletedToggle(bookUrl: String) {
@@ -44,6 +54,11 @@ internal class LibraryViewModel @Inject constructor(
         }
     }
 
+    fun removeBook(bookUrl: String) {
+        viewModelScope.launch {
+            appRepository.libraryBooks.remove(bookUrl)
+        }
+    }
+
     fun getBook(bookUrl: String) = appRepository.libraryBooks.getFlow(bookUrl).filterNotNull()
 }
-

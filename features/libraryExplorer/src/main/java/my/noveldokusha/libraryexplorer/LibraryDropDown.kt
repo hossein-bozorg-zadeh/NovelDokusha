@@ -15,6 +15,7 @@ internal fun LibraryDropDown(
     expanded: Boolean,
     onDismiss: () -> Unit
 ) {
+    val launchImport = onDoImportEPUB()
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss
@@ -24,7 +25,10 @@ internal fun LibraryDropDown(
                 Icon(Icons.Filled.FileOpen, stringResource(id = R.string.import_epub))
             },
             text = { Text(stringResource(id = R.string.import_epub)) },
-            onClick = onDoImportEPUB()
+            onClick = {
+                onDismiss()
+                launchImport()
+            }
         )
     }
 }

@@ -36,4 +36,5 @@ dependencies {
     implementation(libs.compose.coil)
     implementation(libs.compose.lazyColumnScrollbar)
 
+    testImplementation(libs.test.junit)
 }

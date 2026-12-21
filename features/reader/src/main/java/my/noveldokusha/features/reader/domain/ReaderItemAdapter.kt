@@ -37,6 +37,7 @@ internal class ReaderItemAdapter(
     private val currentSpeakerActiveItem: () -> TextSynthesis,
     private val currentTextSelectability: () -> Boolean,
     private val currentFontSize: () -> Float,
+    private val currentLineSpacing: () -> Float,
     private val currentTypeface: () -> Typeface,
     private val currentTypefaceBold: () -> Typeface,
     private val onChapterStartVisible: (chapterUrl: String) -> Unit,
@@ -117,6 +118,7 @@ internal class ReaderItemAdapter(
         val paragraph = item.textToDisplay + "\n"
         bind.body.text = paragraph
         bind.body.textSize = currentFontSize()
+        bind.body.setLineSpacing(0f, currentLineSpacing().coerceAtLeast(1f))
         bind.body.typeface = currentTypeface()
 
         when (item.location) {

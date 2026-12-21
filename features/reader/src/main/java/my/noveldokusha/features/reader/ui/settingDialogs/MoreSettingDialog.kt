@@ -9,6 +9,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -33,82 +34,73 @@ internal fun MoreSettingDialog(
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 12.dp)
     ) {
         // Allow text selection
-        ListItem(
-            modifier = Modifier
-                .clickable { onAllowTextSelectionChange(!allowTextSelection) },
-            headlineContent = {
-                Text(text = stringResource(id = R.string.allow_text_selection))
-            },
-            leadingContent = {
-                Icon(
-                    Icons.Outlined.TouchApp,
-                    null,
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
-            },
-            trailingContent = {
-                Switch(
-                    checked = allowTextSelection,
-                    onCheckedChange = onAllowTextSelectionChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = ColorAccent,
-                        checkedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                        uncheckedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                    )
-                )
-            }
+        MoreSettingRow(
+            title = stringResource(id = R.string.allow_text_selection),
+            description = stringResource(R.string.reader_text_selection_description),
+            checked = allowTextSelection,
+            onCheckedChange = onAllowTextSelectionChange,
+            icon = Icons.Outlined.TouchApp,
         )
         // Keep screen on
-        ListItem(
-            modifier = Modifier
-                .clickable { onKeepScreenOn(!keepScreenOn) },
-            headlineContent = {
-                Text(text = stringResource(R.string.keep_screen_on))
-            },
-            leadingContent = {
-                Icon(
-                    Icons.Outlined.LightMode,
-                    null,
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
-            },
-            trailingContent = {
-                Switch(
-                    checked = keepScreenOn,
-                    onCheckedChange = onKeepScreenOn,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = ColorAccent,
-                        checkedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                        uncheckedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                    )
-                )
-            }
+        MoreSettingRow(
+            title = stringResource(R.string.keep_screen_on),
+            description = stringResource(R.string.reader_keep_screen_on_description),
+            checked = keepScreenOn,
+            onCheckedChange = onKeepScreenOn,
+            icon = Icons.Outlined.LightMode,
         )
-        // Keep screen on
-        ListItem(
-            modifier = Modifier
-                .clickable { onFullScreen(!fullScreen) },
-            headlineContent = {
-                Text(text = stringResource(R.string.features_reader_full_screen))
-            },
-            leadingContent = {
-                Icon(
-                    Icons.Outlined.Fullscreen,
-                    null,
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
-            },
-            trailingContent = {
-                Switch(
-                    checked = fullScreen,
-                    onCheckedChange = onFullScreen,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = ColorAccent,
-                        checkedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                        uncheckedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                    )
-                )
-            }
+        // Full screen
+        MoreSettingRow(
+            title = stringResource(R.string.features_reader_full_screen),
+            description = stringResource(R.string.reader_full_screen_description),
+            checked = fullScreen,
+            onCheckedChange = onFullScreen,
+            icon = Icons.Outlined.Fullscreen,
         )
     }
+}
+
+@Composable
+private fun MoreSettingRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+) {
+    ListItem(
+        modifier = Modifier
+            .clickable { onCheckedChange(!checked) },
+        headlineContent = {
+            Text(text = title)
+        },
+        supportingContent = {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingContent = {
+            Icon(
+                icon,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ColorAccent,
+                    checkedBorderColor = MaterialTheme.colorScheme.onPrimary,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            )
+        },
+        colors = ListItemDefaults.colors(
+            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+    )
 }

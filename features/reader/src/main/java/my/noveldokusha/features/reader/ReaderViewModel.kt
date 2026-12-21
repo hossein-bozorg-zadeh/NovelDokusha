@@ -69,6 +69,7 @@ internal class ReaderViewModel @Inject constructor(
                 currentTheme = derivedStateOf { themeId.value.toTheme },
                 textFont = appPreferences.READER_FONT_FAMILY.state(viewModelScope),
                 textSize = appPreferences.READER_FONT_SIZE.state(viewModelScope),
+                lineSpacing = appPreferences.READER_LINE_SPACING.state(viewModelScope),
             )
         ),
         showInvalidChapterDialog = mutableStateOf(false)
@@ -92,6 +93,9 @@ internal class ReaderViewModel @Inject constructor(
     val ttsScrolledToTheTop = readerSession.readerTextToSpeech.scrolledToTheTop
     val ttsScrolledToTheBottom = readerSession.readerTextToSpeech.scrolledToTheBottom
 
+    val bookTitle: String
+        get() = readerSession.bookTitle ?: ""
+
     fun onCloseManually() {
         readerManager.close()
     }
@@ -108,6 +112,23 @@ internal class ReaderViewModel @Inject constructor(
 
     fun updateInfoViewTo(itemIndex: Int) =
         readerSession.updateInfoViewTo(itemIndex = itemIndex)
+
+    fun goToPreviousChapter() {
+        val stats = readingPosStats.value ?: return
+        if (stats.chapterIndex > 0) goToChapter(stats.chapterIndex - 1)
+    }
+
+    fun goToNextChapter() {
+        val stats = readingPosStats.value ?: return
+        if (stats.chapterIndex < stats.chapterCount - 1) {
+            goToChapter(stats.chapterIndex + 1)
+        }
+    }
+
+    private fun goToChapter(chapterIndex: Int) {
+        readerSession.goToChapter(chapterIndex)
+        readingCurrentChapter = readerSession.currentChapter
+    }
 
     fun markChapterStartAsSeen(chapterUrl: String) =
         readerSession.markChapterStartAsSeen(chapterUrl = chapterUrl)

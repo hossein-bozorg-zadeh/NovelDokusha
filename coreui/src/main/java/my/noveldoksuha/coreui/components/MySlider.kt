@@ -41,12 +41,14 @@ fun MySlider(
     onValueChange: (Float) -> Unit,
     text: String,
     modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
 ) {
     MySlider(
         value = value,
         valueRange = valueRange,
         onValueChange = onValueChange,
         modifier = modifier,
+        onValueChangeFinished = onValueChangeFinished,
     ) {
         Text(
             text = text,
@@ -62,6 +64,7 @@ fun MySlider(
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
     overlayContent: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier) {
@@ -69,6 +72,7 @@ fun MySlider(
             range = valueRange,
             value = value,
             onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
         )
         overlayContent()
     }
@@ -79,6 +83,7 @@ private fun MySliderBase(
     range: ClosedFloatingPointRange<Float>,
     value: Float,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: (() -> Unit)? = null,
     height: Dp = selectableMinHeight,
     backgroundColor: Color = ColorAccent.mix(MaterialTheme.colorScheme.primary, 0.5f),
     trackColor: Color = ColorAccent,
@@ -121,7 +126,8 @@ private fun MySliderBase(
                         if (newValue != currentValue) {
                             onValueChange(newValue)
                         }
-                    }
+                    },
+                    onDragStopped = { onValueChangeFinished?.invoke() }
                 )
         ) {
             Box(

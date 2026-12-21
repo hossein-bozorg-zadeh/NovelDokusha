@@ -12,8 +12,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +44,7 @@ import my.noveldoksuha.coreui.components.BookTitlePosition
 import my.noveldoksuha.coreui.components.ExpandableText
 import my.noveldoksuha.coreui.components.ImageView
 import my.noveldoksuha.coreui.modifiers.bounceOnPressed
+import my.noveldoksuha.coreui.theme.ColorAccent
 import my.noveldoksuha.coreui.theme.clickableNoIndicator
 import my.noveldokusha.chapterslist.R
 import my.noveldokusha.core.rememberResolvedBookImagePath
@@ -48,6 +54,7 @@ internal fun ChaptersScreenHeader(
     bookState: ChaptersScreenState.BookState,
     sourceCatalogName: String,
     numberOfChapters: Int,
+    numberOfChaptersRead: Int,
     paddingValues: PaddingValues,
     modifier: Modifier = Modifier,
     onCoverLongClick: () -> Unit,
@@ -128,15 +135,28 @@ internal fun ChaptersScreenHeader(
                         .fillMaxHeight()
                         .weight(1f),
                 ) {
-                    SelectionContainer {
-                        Text(
-                            text = bookState.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 5,
-                            modifier = Modifier.clickableNoIndicator {
-                                onGlobalSearchClick(bookState.title)
-                            }
+                    Row(verticalAlignment = Alignment.Top) {
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = bookState.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 5,
+                                modifier = Modifier.clickableNoIndicator {
+                                    onGlobalSearchClick(bookState.title)
+                                }
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = stringResource(R.string.global_search),
+                            tint = MaterialTheme.colorScheme.onTertiary,
+                            modifier = Modifier
+                                .padding(start = 6.dp, top = 4.dp)
+                                .size(18.dp)
+                                .clickableNoIndicator {
+                                    onGlobalSearchClick(bookState.title)
+                                }
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -154,6 +174,26 @@ internal fun ChaptersScreenHeader(
                             color = MaterialTheme.colorScheme.onTertiary,
                         )
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.reading_progress_chapters,
+                            numberOfChaptersRead,
+                            numberOfChapters
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onTertiary,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = {
+                            if (numberOfChapters == 0) 0f
+                            else (numberOfChaptersRead.toFloat() / numberOfChapters.toFloat())
+                                .coerceIn(0f, 1f)
+                        },
+                        color = ColorAccent,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             SelectionContainer {
