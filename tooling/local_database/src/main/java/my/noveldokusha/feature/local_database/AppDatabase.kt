@@ -7,12 +7,16 @@ import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import my.noveldokusha.feature.local_database.DAOs.BookSourceDao
 import my.noveldokusha.feature.local_database.DAOs.ChapterBodyDao
 import my.noveldokusha.feature.local_database.DAOs.ChapterDao
+import my.noveldokusha.feature.local_database.DAOs.ChapterSourceDao
 import my.noveldokusha.feature.local_database.DAOs.LibraryDao
 import my.noveldokusha.feature.local_database.tables.Book
+import my.noveldokusha.feature.local_database.tables.BookSource
 import my.noveldokusha.feature.local_database.tables.Chapter
 import my.noveldokusha.feature.local_database.tables.ChapterBody
+import my.noveldokusha.feature.local_database.tables.ChapterSource
 import java.io.InputStream
 
 
@@ -20,6 +24,8 @@ interface AppDatabase {
     fun libraryDao(): LibraryDao
     fun chapterDao(): ChapterDao
     fun chapterBodyDao(): ChapterBodyDao
+    fun bookSourceDao(): BookSourceDao
+    fun chapterSourceDao(): ChapterSourceDao
     val name: String
 
     fun closeDatabase()
@@ -62,15 +68,19 @@ interface AppDatabase {
     entities = [
         Book::class,
         Chapter::class,
-        ChapterBody::class
+        ChapterBody::class,
+        BookSource::class,
+        ChapterSource::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 internal abstract class AppRoomDatabase : RoomDatabase(), AppDatabase {
     abstract override fun libraryDao(): LibraryDao
     abstract override fun chapterDao(): ChapterDao
     abstract override fun chapterBodyDao(): ChapterBodyDao
+    abstract override fun bookSourceDao(): BookSourceDao
+    abstract override fun chapterSourceDao(): ChapterSourceDao
 
     override lateinit var name: String
 

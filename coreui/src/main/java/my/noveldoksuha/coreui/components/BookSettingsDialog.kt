@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -64,6 +65,7 @@ fun BookSettingsDialog(
     onDismiss: () -> Unit,
     onToggleCompleted: () -> Unit,
     onOpenBook: () -> Unit,
+    onFindOtherSources: () -> Unit,
     onRemoveFromLibrary: () -> Unit,
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
@@ -161,6 +163,12 @@ fun BookSettingsDialog(
                     icon = Icons.AutoMirrored.Filled.LibraryBooks,
                     text = stringResource(R.string.open_book),
                     onClick = onOpenBook,
+                )
+                HorizontalDivider()
+                BookActionRow(
+                    icon = Icons.Outlined.Extension,
+                    text = stringResource(R.string.library_find_other_source),
+                    onClick = onFindOtherSources,
                 )
                 HorizontalDivider()
                 BookActionRow(

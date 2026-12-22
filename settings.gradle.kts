@@ -44,6 +44,7 @@ include(":features:reader")
 include(":features:chaptersList")
 include(":features:downloads")
 include(":features:globalSourceSearch")
+include(":features:sourceFinder")
 
 include(":navigation")
 include(":features:databaseExplorer")

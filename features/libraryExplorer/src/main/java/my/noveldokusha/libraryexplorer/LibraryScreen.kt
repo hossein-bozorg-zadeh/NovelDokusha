@@ -179,6 +179,14 @@ fun LibraryScreen(
                     libraryModel.bookSettingsDialogState = BookSettingsDialogState.Hide
                     openBook(book)
                 },
+                onFindOtherSources = {
+                    libraryModel.bookSettingsDialogState = BookSettingsDialogState.Hide
+                    navigationRouteViewModel.sourceFinder(
+                        context = context,
+                        bookUrl = book.url,
+                        bookTitle = book.title,
+                    ).let(context::startActivity)
+                },
                 onRemoveFromLibrary = {
                     libraryModel.bookSettingsDialogState = BookSettingsDialogState.Hide
                     libraryModel.removeBook(state.book.url)

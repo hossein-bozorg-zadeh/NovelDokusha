@@ -30,6 +30,12 @@ interface ChapterDao {
     @Update
     suspend fun update(chapter: Chapter)
 
+    @Update
+    suspend fun update(chapters: List<Chapter>)
+
+    @Query("DELETE FROM Chapter WHERE url IN (:urls)")
+    suspend fun removeByUrls(urls: List<String>)
+
     @Query("SELECT EXISTS(SELECT * FROM Chapter WHERE Chapter.bookUrl = :bookUrl LIMIT 1)")
     suspend fun hasChapters(bookUrl: String): Boolean
 

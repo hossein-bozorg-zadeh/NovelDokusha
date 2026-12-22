@@ -36,6 +36,8 @@ interface NavigationRoutes {
     fun globalSearch(context: Context, text: String): Intent
     fun sourceCatalog(context: Context, sourceBaseUrl: String): Intent
     fun sourceHealth(context: Context): Intent
+    fun extensionCatalogs(context: Context): Intent
+    fun sourceFinder(context: Context, bookUrl: String, bookTitle: String): Intent
 }
 
 @HiltViewModel

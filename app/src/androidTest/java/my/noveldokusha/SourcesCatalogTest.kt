@@ -76,6 +76,26 @@ class SourcesCatalogTest {
         checkSourceCanBeOpened("Scribble Hub")
     }
 
+    @Test
+    fun source__free_web_novel() {
+        checkSourceCanBeOpened("Free Web Novel")
+    }
+
+    @Test
+    fun source__novel_phoenix() {
+        checkSourceCanBeOpened("Novel Phoenix")
+    }
+
+    @Test
+    fun source__re_library() {
+        checkSourceCanBeOpened("Re:Library")
+    }
+
+    @Test
+    fun source__dragonholic() {
+        checkSourceCanBeOpened("Dragonholic")
+    }
+
     @OptIn(ExperimentalTestApi::class)
     private fun checkSourceCanBeOpened(nameOfSource: String) {
 

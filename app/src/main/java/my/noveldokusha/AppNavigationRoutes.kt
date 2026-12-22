@@ -11,6 +11,8 @@ import my.noveldokusha.globalsourcesearch.GlobalSourceSearchActivity
 import my.noveldokusha.navigation.NavigationRoutes
 import my.noveldokusha.settings.sources.SourceHealthActivity
 import my.noveldokusha.sourceexplorer.SourceCatalogActivity
+import my.noveldokusha.sourcefinder.SourceFinderActivity
+import my.noveldokusha.settings.sources.ExtensionCatalogsActivity
 import my.noveldokusha.feature.local_database.BookMetadata
 import my.noveldokusha.webview.WebViewActivity
 import javax.inject.Inject
@@ -73,6 +75,18 @@ class AppNavigationRoutes @Inject constructor() : NavigationRoutes {
 
     override fun sourceHealth(context: Context): Intent {
         return Intent(context, SourceHealthActivity::class.java)
+    }
+
+    override fun extensionCatalogs(context: Context): Intent {
+        return Intent(context, ExtensionCatalogsActivity::class.java)
+    }
+
+    override fun sourceFinder(
+        context: Context,
+        bookUrl: String,
+        bookTitle: String,
+    ): Intent {
+        return SourceFinderActivity.IntentData(context, bookUrl = bookUrl, bookTitle = bookTitle)
     }
 
     override fun globalSearch(

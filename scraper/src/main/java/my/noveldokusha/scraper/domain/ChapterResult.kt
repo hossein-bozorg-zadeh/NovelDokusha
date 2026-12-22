@@ -1,6 +1,6 @@
 package my.noveldokusha.scraper.domain
 
-data class ChapterResult internal constructor(
+data class ChapterResult(
     val title: String,
     val url: String
 )

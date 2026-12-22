@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.AbsListView
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.AlertDialog
@@ -107,6 +108,7 @@ class ReaderActivity : BaseActivity() {
                 onChapterStartVisible = viewModel::markChapterStartAsSeen,
                 onChapterEndVisible = viewModel::markChapterEndAsSeen,
                 onReloadReader = viewModel::reloadReader,
+                onFindOtherSource = ::openSourceFinder,
                 onClick = {
                     viewModel.state.showReaderInfo.value = !viewModel.state.showReaderInfo.value
                 },
@@ -115,6 +117,22 @@ class ReaderActivity : BaseActivity() {
     }
 
     private val fontsLoader = FontsLoader()
+
+    private val sourceFinderLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) viewModel.reloadReader()
+    }
+
+    private fun openSourceFinder() {
+        sourceFinderLauncher.launch(
+            navigationRoutes.sourceFinder(
+                context = this,
+                bookUrl = viewModel.bookUrl,
+                bookTitle = viewModel.bookTitle,
+            )
+        )
+    }
 
     override fun onBackPressed() {
         viewModel.onCloseManually()

@@ -1,5 +1,10 @@
 package my.noveldokusha.scraper
 
+import com.google.gson.JsonParser
+import my.noveldokusha.scraper.sources.Dragonholic
+import my.noveldokusha.scraper.sources.FreeWebNovel
+import my.noveldokusha.scraper.sources.NovelPhoenix
+import my.noveldokusha.scraper.sources.ReLibrary
 import my.noveldokusha.scraper.sources.ScribbleHub
 import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
@@ -429,6 +434,189 @@ class SourceParsingTest {
 
         assertEquals(2, chapters.size)
         assertEquals(2, client.requestedUrls.size)
+    }
+
+
+    @Test
+    fun `freewebnovel reads catalog cards`() {
+        val books = FreeWebNovel.parseBookCards(load("freewebnovel_books.html"))
+
+        assertEquals(2, books.size)
+        assertEquals("Shadow Slave", books[0].title)
+        assertEquals("https://freewebnovel.com/novel/shadow-slave", books[0].url)
+        assertEquals("https://freewebnovel.com/files/article/image/1/1991/1991s.jpg", books[0].coverImageUrl)
+    }
+
+    @Test
+    fun `freewebnovel reads chapter ajax and chapter text`() {
+        val chapters = FreeWebNovel.parseChapterItems(
+            JsonParser.parseString(fixtureText("freewebnovel_chapters.json")).asJsonObject["html"].asString
+        )
+        assertEquals(listOf("Chapter 1: Nightmare Begins", "Chapter 2: Slave Caravan"), chapters.map { it.title })
+        assertEquals("https://freewebnovel.com/novel/shadow-slave/chapter-1", chapters[0].url)
+
+        val doc = load("freewebnovel_chapter.html")
+        assertEquals("Chapter 1: Nightmare Begins", FreeWebNovel.parseChapterTitle(doc))
+        val text = FreeWebNovel.parseChapterText(doc).orEmpty()
+        assertTrue(text.contains("rusty bench"))
+        assertTrue(!text.contains("ad()"))
+        assertTrue(!text.contains("Chapter 1: Nightmare Begins"))
+    }
+
+    @Test
+    fun `freewebnovel reads cover, description and paged chapter list`() = runBlocking {
+        val chapterJson = fixtureText("freewebnovel_chapters.json")
+        val client = TestNetworkClient("") { url ->
+            when {
+                url.contains("ajax=chapters") -> chapterJson
+                else -> fixtureText("freewebnovel_novel.html")
+            }
+        }
+        val source = FreeWebNovel(client)
+
+        val cover = (source.getBookCoverImageUrl("https://freewebnovel.com/novel/shadow-slave") as Response.Success).data
+        assertEquals("https://freewebnovel.com/files/article/image/1/1991/1991s.jpg", cover)
+        val description = (source.getBookDescription("https://freewebnovel.com/novel/shadow-slave") as Response.Success).data.orEmpty()
+        assertTrue(description.contains("Growing up in poverty"))
+
+        val chapters = (source.getChapterList("https://freewebnovel.com/novel/shadow-slave") as Response.Success).data
+        assertEquals(2, chapters.size)
+        assertTrue(client.requestedUrls.any { it.contains("ajax=chapters") && it.contains("page=1") })
+    }
+
+    @Test
+    fun `novelphoenix reads catalog cards, chapters and chapter text`() {
+        val books = NovelPhoenix.parseBookCards(load("novelphoenix_books.html"))
+        assertEquals(2, books.size)
+        assertEquals("Shadow Slave", books[0].title)
+        assertEquals("https://novelphoenix.com/novel/shadow-slave", books[0].url)
+        assertEquals("https://novelphoenix.com/server-1/shadow-slave.jpg", books[0].coverImageUrl)
+        assertEquals("https://novelphoenix.com/server-1/necromancer-of-the-shadows.jpg", books[1].coverImageUrl)
+
+        val chapterDoc = load("novelphoenix_chapters.html")
+        val chapters = NovelPhoenix.parseChapterList(chapterDoc)
+        assertEquals(listOf("Ch. 1 Nightmare Begins", "Ch. 2 Slave Caravan"), chapters.map { it.title })
+        assertEquals("https://novelphoenix.com/novel/shadow-slave/chapter-1", chapters[0].url)
+        assertEquals(33, NovelPhoenix.lastChapterPage(chapterDoc))
+
+        val chapter = load("novelphoenix_chapter.html")
+        assertEquals("Chapter 1 - 1: Nightmare Begins", NovelPhoenix.parseChapterTitle(chapter))
+        val text = NovelPhoenix.parseChapterText(chapter).orEmpty()
+        assertTrue(text.contains("rusty bench"))
+        assertTrue(!text.contains("ads()"))
+    }
+
+    @Test
+    fun `novelphoenix reads cover and description`() = runBlocking {
+        val source = NovelPhoenix(TestNetworkClient(fixtureText("novelphoenix_novel.html")))
+        val cover = (source.getBookCoverImageUrl("https://novelphoenix.com/novel/shadow-slave") as Response.Success).data
+        assertEquals("https://novelphoenix.com/server-1/shadow-slave.jpg", cover)
+        val description = (source.getBookDescription("https://novelphoenix.com/novel/shadow-slave") as Response.Success).data.orEmpty()
+        assertTrue(description.contains("Growing up in poverty"))
+        assertTrue(!description.contains("Summary"))
+    }
+
+    @Test
+    fun `relibrary reads catalog, search, chapters and cleaned chapter text`() {
+        val books = ReLibrary.parseBookCards(load("relibrary_catalog.html"))
+        assertEquals(2, books.size)
+        assertEquals("Alchemist Startover", books[0].title)
+        assertEquals("https://re-library.com/translations/alchemist-startover/", books[0].url)
+        assertTrue(books[0].description.contains("orphan"))
+
+        val results = ReLibrary.parseSearchResults(
+            JsonParser.parseString(fixtureText("relibrary_search.json"))
+        )
+        assertEquals(1, results.size)
+        assertEquals("Destiny Unchain Online", results[0].title)
+        assertEquals("https://re-library.com/translations/destiny-unchain-online/", results[0].url)
+
+        val novel = load("relibrary_novel.html")
+        val chapters = ReLibrary.parseChapterList(novel, "https://re-library.com/translations/destiny-unchain-online/")
+        assertEquals(3, chapters.size)
+        assertEquals("Prologue 1 - Guild Ranking Competition", chapters[0].title)
+        assertEquals(
+            "https://re-library.com/translations/destiny-unchain-online/volume-18/chapter-359-recapturing-the-old-imperial-capital/",
+            chapters[2].url
+        )
+        assertEquals("Chapter 359: Recapturing the Old Imperial Capital", chapters[2].title)
+
+        val chapter = load("relibrary_chapter.html")
+        assertEquals("Chapter 1 – Into the Virtual World", ReLibrary.parseChapterTitle(chapter))
+        val text = ReLibrary.parseChapterText(chapter).orEmpty()
+        assertTrue(text.contains("full-dive Virtual Reality"))
+        assertTrue(text.contains("The story begins in the virtual world."))
+        assertTrue(!text.contains("Leave a comment"))
+        assertTrue(!text.contains("Previous"))
+        assertTrue(!text.contains("Author: Resn"))
+        assertTrue(!text.contains("Share on Facebook"))
+        assertTrue(!text.contains("Support Us"))
+        assertTrue(!text.contains("Project GB"))
+    }
+
+    @Test
+    fun `relibrary reads cover and description`() = runBlocking {
+        val source = ReLibrary(TestNetworkClient(fixtureText("relibrary_novel.html")))
+        val cover = (source.getBookCoverImageUrl("https://re-library.com/translations/destiny-unchain-online/") as Response.Success).data
+        assertEquals("https://re-library.com/wp-content/uploads/2023/04/Destiny-Unchain-Online-Resized.jpg", cover)
+        val description = (source.getBookDescription("https://re-library.com/translations/destiny-unchain-online/") as Response.Success).data.orEmpty()
+        assertTrue(description.contains("VRMMORPG"))
+    }
+
+    @Test
+    fun `dragonholic reads catalog, search, chapters and chapter text`() = runBlocking {
+        val catalog = Dragonholic.parseCatalog(JsonParser.parseString(fixtureText("dragonholic_catalog.json")))
+        assertEquals(1, catalog.size)
+        assertEquals("Reborn as the Demonic Cult Leader: Please Stop Hugging Me", catalog[0].title)
+        assertEquals(
+            "https://dragonholictranslations.com/series/reborn-as-the-demonic-cult-leader-please-stop-hugging-me/",
+            catalog[0].url
+        )
+        assertEquals(
+            "https://dragonholictranslations.com/wp-content/uploads/2026/12/cover.jpg",
+            catalog[0].coverImageUrl
+        )
+
+        val search = Dragonholic.parseSearchResults(JsonParser.parseString(fixtureText("dragonholic_search.json")))
+        assertEquals(1, search.size)
+        assertEquals("The Prince’s Shadow Guard Ran Away", search[0].title)
+        assertEquals(
+            "https://dragonholictranslations.com/series/the-princes-shadow-guard-ran-away/",
+            search[0].url
+        )
+
+        val chapters = Dragonholic.parseChapterList(
+            JsonParser.parseString(fixtureText("dragonholic_chapters.json")),
+            "https://dragonholictranslations.com/series/the-princes-shadow-guard-ran-away/",
+        )
+        assertEquals(2, chapters.size)
+        assertEquals("Chapter 1: Double-Tapped in the Temples", chapters[0].title)
+        assertEquals(
+            "https://dragonholictranslations.com/series/the-princes-shadow-guard-ran-away/chapter-1/",
+            chapters[0].url
+        )
+        assertEquals("Chapter 2", chapters[1].title)
+
+        val chapter = load("dragonholic_chapter.html")
+        assertEquals("Chapter 1 : Double-Tapped in the Temples", Dragonholic.parseChapterTitle(chapter))
+        val text = Dragonholic.parseChapterText(chapter).orEmpty()
+        assertTrue(text.contains("soul transmigrated"))
+        assertTrue(!text.contains("querySelector"))
+
+        val seriesJson = fixtureText("dragonholic_series.json")
+        val chaptersJson = fixtureText("dragonholic_chapters.json")
+        val client = TestNetworkClient("") { url ->
+            if (url.contains("/api/chapters")) chaptersJson else seriesJson
+        }
+        val source = Dragonholic(client)
+        val bookUrl = "https://dragonholictranslations.com/series/the-princes-shadow-guard-ran-away/"
+        val cover = (source.getBookCoverImageUrl(bookUrl) as Response.Success).data
+        assertEquals("https://dragonholictranslations.com/wp-content/uploads/2026/12/rrss55-1-240x300.png", cover)
+        val description = (source.getBookDescription(bookUrl) as Response.Success).data.orEmpty()
+        assertTrue(description.contains("Secret Guard"))
+        val fetchedChapters = (source.getChapterList(bookUrl) as Response.Success).data
+        assertEquals(2, fetchedChapters.size)
+        assertTrue(client.requestedUrls.any { it.contains("/api/chapters") && it.contains("series_id=860581") })
     }
 
     private fun fixtureText(name: String): String =

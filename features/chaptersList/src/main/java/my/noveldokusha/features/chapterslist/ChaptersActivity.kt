@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -39,6 +40,12 @@ class ChaptersActivity : BaseActivity() {
 
     private val viewModel by viewModels<ChaptersViewModel>()
 
+    private val sourceFinderLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) viewModel.onPullRefresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -49,6 +56,7 @@ class ChaptersActivity : BaseActivity() {
                     state = viewModel.state,
                     onLibraryToggle = viewModel::toggleBookmark,
                     onSearchBookInDatabase = ::searchBookInDatabase,
+                    onFindOtherSource = ::openSourceFinder,
                     onResumeReading = ::onOpenLastActiveChapter,
                     onPressBack = { onBackPressedDispatcher.onBackPressed() },
                     onSelectedDeleteDownloads = viewModel::deleteDownloadsSelected,
@@ -91,6 +99,17 @@ class ChaptersActivity : BaseActivity() {
         this,
         input = input
     ).let(::startActivity)
+
+    private fun openSourceFinder() {
+        val book = viewModel.state.book.value
+        sourceFinderLauncher.launch(
+            navigationRoutes.sourceFinder(
+                context = this,
+                bookUrl = book.url,
+                bookTitle = book.title.ifBlank { viewModel.bookTitle },
+            )
+        )
+    }
 
     private fun openBookAtChapter(chapterUrl: String) = navigationRoutes.reader(
         this, bookUrl = viewModel.state.book.value.url, chapterUrl = chapterUrl

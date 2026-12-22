@@ -25,6 +25,15 @@ was the suspect). What changed:
   the device (Light Novel Translations, Read Novel Full, Wuxia World,
   WuxiaWorld EU) and WuxiaSpot's live markup are unchanged.
 
+- **Added in 2.4.0 — English sources:** **Free Web Novel**
+  (`freewebnovel.com`, `/sort/latest-release/{page}` catalog, AJAX chapter
+  list, `#article` reader), **Novel Phoenix** (`novelphoenix.com`, `rel=next`
+  search pagination, `<option>` chapter pages), **Re:Library**
+  (`re-library.com`, WordPress search restricted to `/translations|originals/`
+  hubs) and **Dragonholic** (`dragonholictranslations.com`, `/api/search` and
+  `/api/chapters` JSON endpoints, `.chapter-content` reader). Each has offline
+  fixtures in `SourceParsingTest` and a `SourcesCatalogTest` entry.
+
 - **Wuxia World** was rebuilt on Next.js. Rewritten for `/novels-list`
   (`?search=` for search), `/novel/<slug>`, `/novel/<slug>/chapters` for the
   table of contents (paginated, 50 chapters per page) and

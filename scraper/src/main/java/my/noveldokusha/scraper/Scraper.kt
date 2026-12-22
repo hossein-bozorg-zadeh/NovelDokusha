@@ -3,11 +3,15 @@ package my.noveldokusha.scraper
 import my.noveldokusha.network.NetworkClient
 import my.noveldokusha.scraper.databases.BakaUpdates
 import my.noveldokusha.scraper.databases.NovelUpdates
+import my.noveldokusha.scraper.sources.Dragonholic
+import my.noveldokusha.scraper.sources.FreeWebNovel
 import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.LocalSource
 import my.noveldokusha.scraper.sources.NovelHall
+import my.noveldokusha.scraper.sources.NovelPhoenix
 import my.noveldokusha.scraper.sources.ReadNovelFull
+import my.noveldokusha.scraper.sources.ReLibrary
 import my.noveldokusha.scraper.sources.Reddit
 import my.noveldokusha.scraper.sources.RoyalRoad
 import my.noveldokusha.scraper.sources.ScribbleHub
@@ -42,6 +46,10 @@ class Scraper @Inject constructor(
         WuxiaWorldEU(networkClient),
         WuxiaSpot(networkClient),
         ScribbleHub(networkClient),
+        FreeWebNovel(networkClient),
+        NovelPhoenix(networkClient),
+        ReLibrary(networkClient),
+        Dragonholic(networkClient),
     )
 
     val sourcesCatalogsList = sourcesList.filterIsInstance<SourceInterface.Catalog>()

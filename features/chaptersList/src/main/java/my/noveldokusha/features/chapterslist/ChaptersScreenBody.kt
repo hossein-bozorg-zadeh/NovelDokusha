@@ -50,6 +50,7 @@ internal fun ChaptersScreenBody(
     onPullRefresh: () -> Unit,
     onCoverLongClick: () -> Unit,
     onGlobalSearchClick: (input: String) -> Unit,
+    onFindOtherSource: () -> Unit,
 ) {
     var isRefreshingDelayed by remember { mutableStateOf(state.isRefreshing.value) }
     LaunchedEffect(Unit) {
@@ -213,7 +214,17 @@ internal fun ChaptersScreenBody(
                 key = "error",
                 contentType = { 2 }
             ) {
-                ErrorView(error = state.error.value)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ErrorView(error = state.error.value)
+                    if (!state.isLocalSource.value) {
+                        TextButton(onClick = onFindOtherSource) {
+                            Text(stringResource(R.string.chapters_find_other_source))
+                        }
+                    }
+                }
             }
         }
         PullRefreshIndicator(

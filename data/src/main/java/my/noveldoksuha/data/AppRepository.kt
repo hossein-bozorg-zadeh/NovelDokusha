@@ -58,6 +58,8 @@ class AppRepository @Inject constructor(
             db.libraryDao().removeAllNonLibraryRows()
             db.chapterDao().removeAllNonLibraryRows()
             db.chapterBodyDao().removeAllNonChapterRows()
+            db.chapterSourceDao().removeOrphans()
+            db.bookSourceDao().removeOrphans()
         }
 
         /**

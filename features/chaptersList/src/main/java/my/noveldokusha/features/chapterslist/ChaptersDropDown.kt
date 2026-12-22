@@ -3,6 +3,7 @@ package my.noveldokusha.features.chapterslist
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
@@ -17,6 +18,7 @@ internal fun ChaptersDropDown(
     isLocalSource: Boolean,
     openInBrowser: () -> Unit,
     onSearchBookInDatabase: () -> Unit,
+    onFindOtherSource: () -> Unit,
     onResumeReading: () -> Unit,
     onChangeCover: () -> Unit,
 ) {
@@ -38,6 +40,18 @@ internal fun ChaptersDropDown(
             Icon(
                 Icons.Outlined.Search,
                 stringResource(R.string.find_in_database)
+            )
+        }
+    )
+    if (!isLocalSource) DropdownMenuItem(
+        onClick = onFindOtherSource,
+        text = {
+            Text(text = stringResource(R.string.chapters_find_other_source_short))
+        },
+        leadingIcon = {
+            Icon(
+                Icons.Outlined.Extension,
+                stringResource(R.string.chapters_find_other_source_short),
             )
         }
     )

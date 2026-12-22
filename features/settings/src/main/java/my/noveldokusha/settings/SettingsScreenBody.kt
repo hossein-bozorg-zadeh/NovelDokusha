@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DoubleArrow
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
@@ -57,6 +58,7 @@ internal fun SettingsScreenBody(
     onSearchQueryChange: (String) -> Unit,
     onOpenPage: (SettingsPage) -> Unit,
     onCheckSources: () -> Unit,
+    onOpenExtensions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -176,6 +178,16 @@ internal fun SettingsScreenBody(
                 summary = stringResource(R.string.settings_summary_sources),
                 icon = Icons.AutoMirrored.Outlined.FactCheck,
                 onClick = onCheckSources,
+            )
+        )
+        add(
+            SettingsCategory(
+                key = "extensions",
+                title = stringResource(R.string.extension_catalogs_settings_title),
+                description = stringResource(R.string.extension_catalogs_settings_desc),
+                summary = stringResource(R.string.extension_catalogs_miyomi_note),
+                icon = Icons.Outlined.Extension,
+                onClick = onOpenExtensions,
             )
         )
     }

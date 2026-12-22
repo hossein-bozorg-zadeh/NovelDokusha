@@ -3,6 +3,7 @@
 
 	<application>
 		<activity android:name=".sources.SourceHealthActivity" />
+		<activity android:name=".sources.ExtensionCatalogsActivity" />
 	</application>
 
 </manifest>

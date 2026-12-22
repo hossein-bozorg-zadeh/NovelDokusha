@@ -85,6 +85,7 @@ internal fun ChaptersScreen(
     state: ChaptersScreenState,
     onLibraryToggle: () -> Unit,
     onSearchBookInDatabase: () -> Unit,
+    onFindOtherSource: () -> Unit,
     onResumeReading: () -> Unit,
     onPressBack: () -> Unit,
     onSelectedDeleteDownloads: () -> Unit,
@@ -236,6 +237,10 @@ internal fun ChaptersScreen(
                                                 showDropDown = false
                                                 onSearchBookInDatabase()
                                             },
+                                            onFindOtherSource = {
+                                                showDropDown = false
+                                                onFindOtherSource()
+                                            },
                                             onResumeReading = {
                                                 showDropDown = false
                                                 onResumeReading()
@@ -313,6 +318,7 @@ internal fun ChaptersScreen(
                 onPullRefresh = onPullRefresh,
                 onCoverLongClick = onCoverLongClick,
                 onGlobalSearchClick = onGlobalSearchClick,
+                onFindOtherSource = onFindOtherSource,
             )
             Box(Modifier.padding(innerPadding)) {
                 InternalLazyColumnScrollbar(state = lazyListState)

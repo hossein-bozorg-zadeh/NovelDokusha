@@ -12,6 +12,10 @@
     <string translatable="false" name="source_name_wuxia_world_eu">WuxiaWorld EU</string>
     <string translatable="false" name="source_name_wuxiaspot">WuxiaSpot</string>
     <string translatable="false" name="source_name_scribble_hub">Scribble Hub</string>
+    <string translatable="false" name="source_name_free_web_novel">Free Web Novel</string>
+    <string translatable="false" name="source_name_novel_phoenix">Novel Phoenix</string>
+    <string translatable="false" name="source_name_re_library">Re:Library</string>
+    <string translatable="false" name="source_name_dragonholic">Dragonholic</string>
     <string translatable="false" name="database_name_baka_updates">Baka-Updates</string>
     <string translatable="false" name="database_name_novel_updates">Novel Updates</string>
 

@@ -17,6 +17,15 @@
         android:text="@string/reload"
         />
 
+    <Button
+        android:id="@+id/findSourceButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:text="@string/reader_find_other_source"
+        />
+
     <TextView
         android:id="@+id/error"
         android:layout_width="match_parent"

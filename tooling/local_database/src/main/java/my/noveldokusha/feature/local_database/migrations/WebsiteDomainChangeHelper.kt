@@ -7,37 +7,35 @@ internal fun MigrationsList.websiteDomainChangeHelper(
     it: SupportSQLiteDatabase,
     oldDomain: String,
     newDomain: String,
-) {
-    // readlightnovel source changed its domain to "newDomain"
-    fun replace(columnName: String) =
-        """SET $columnName = REPLACE($columnName, "$oldDomain", "$newDomain")"""
+) = rewriteDomain(it, mapOf(oldDomain to newDomain))
 
-    fun like(columnName: String) =
-        """($columnName LIKE "%$oldDomain%")"""
-    it.execSQL(
-        """
-            UPDATE Book
-                ${replace("url")},
-                ${replace("coverImageUrl")},
-            WHERE
-                ${like("chapterUrl")};
-        """.trimIndent()
-    )
-    it.execSQL(
-        """
-            UPDATE Chapter
-                ${replace("url")},
-                ${replace("bookUrl")},
-            WHERE
-                ${like("bookUrl")};
-        """.trimIndent()
-    )
-    it.execSQL(
-        """
-            UPDATE ChapterBody
-                ${replace("url")},
-            WHERE
-                ${like("url")};
-        """.trimIndent()
-    )
+/**
+ * Rewrites stored URLs/columns that reference old scraper domains. Runs as
+ * plain SQL updates so it works on every Room migration that changes a
+ * source's domain.
+ */
+@Suppress("UnusedReceiverParameter")
+internal fun MigrationsList.rewriteDomain(
+    it: SupportSQLiteDatabase,
+    replacements: Map<String, String>,
+) {
+    fun expression(columnName: String): String =
+        replacements.entries.fold(columnName) { acc, (oldDomain, newDomain) ->
+            "REPLACE($acc, '$oldDomain', '$newDomain')"
+        }
+
+    fun condition(columnName: String): String =
+        replacements.keys.joinToString(" OR ") { oldDomain ->
+            "$columnName LIKE '%$oldDomain%'"
+        }
+
+    fun update(table: String, columns: List<String>) {
+        val set = columns.joinToString(", ") { "$it = ${expression(it)}" }
+        val where = columns.joinToString(" OR ") { condition(it) }
+        it.execSQL("UPDATE $table SET $set WHERE $where")
+    }
+
+    update("Book", listOf("url", "coverImageUrl"))
+    update("Chapter", listOf("url", "bookUrl"))
+    update("ChapterBody", listOf("url"))
 }

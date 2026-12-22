@@ -129,6 +129,9 @@ fun SettingsScreen(
                     onCheckSources = {
                         context.startActivity(navigationRouteViewModel.sourceHealth(context))
                     },
+                    onOpenExtensions = {
+                        context.startActivity(navigationRouteViewModel.extensionCatalogs(context))
+                    },
                     modifier = Modifier.padding(innerPadding),
                 )
 

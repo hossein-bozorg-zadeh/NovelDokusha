@@ -23,6 +23,9 @@ interface ChapterBodyDao {
     @Query("SELECT * FROM ChapterBody WHERE url = :url")
     suspend fun get(url: String): ChapterBody?
 
+    @Query("SELECT url FROM ChapterBody WHERE url IN (:urls)")
+    suspend fun getExistingUrls(urls: List<String>): List<String>
+
     @Query("DELETE FROM ChapterBody WHERE ChapterBody.url NOT IN (SELECT Chapter.url FROM Chapter)")
     suspend fun removeAllNonChapterRows()
 

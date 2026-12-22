@@ -33,9 +33,17 @@ class LibraryBooksRepository @Inject constructor(
     suspend fun insertReplace(books: List<Book>) =
         libraryDao.insertReplace(books.filter(::isValid))
 
-    suspend fun remove(bookUrl: String) = libraryDao.remove(bookUrl)
+    suspend fun remove(bookUrl: String) = appDatabase.transaction {
+        libraryDao.remove(bookUrl)
+        appDatabase.bookSourceDao().removeForBook(bookUrl)
+        appDatabase.chapterSourceDao().removeForBook(bookUrl)
+    }
     @Suppress("unused")
-    suspend fun remove(book: Book) = libraryDao.remove(book)
+    suspend fun remove(book: Book) = appDatabase.transaction {
+        libraryDao.remove(book)
+        appDatabase.bookSourceDao().removeForBook(book.url)
+        appDatabase.chapterSourceDao().removeForBook(book.url)
+    }
     suspend fun update(book: Book) = libraryDao.update(book)
     suspend fun updateLastReadEpochTimeMilli(bookUrl: String, lastReadEpochTimeMilli: Long) =
         libraryDao.updateLastReadEpochTimeMilli(bookUrl, lastReadEpochTimeMilli)

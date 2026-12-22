@@ -43,6 +43,7 @@ internal class ReaderItemAdapter(
     private val onChapterStartVisible: (chapterUrl: String) -> Unit,
     private val onChapterEndVisible: (chapterUrl: String) -> Unit,
     private val onReloadReader: () -> Unit,
+    private val onFindOtherSource: () -> Unit,
     private val onClick: () -> Unit,
 ) : ArrayAdapter<ReaderItem>(ctx, 0, list) {
     private val appFileResolver = AppFileResolver(ctx)
@@ -259,6 +260,9 @@ internal class ReaderItemAdapter(
 
         bind.error.updateTextSelectability()
         bind.reloadButton.setOnClickListener { onReloadReader() }
+        bind.findSourceButton.setOnClickListener { onFindOtherSource() }
+        bind.findSourceButton.visibility =
+            if (bookUrl.startsWith("http")) View.VISIBLE else View.GONE
         bind.error.text = item.text
         return bind.root
     }

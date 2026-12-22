@@ -15,7 +15,18 @@ Additions on top of upstream:
 - English-only source catalog: non-English sources (Indo Webnovel, Baca
   Lightnovel, Sakura Novel and Meio Novel) were removed, so Finder and source
   search only return English-language novels.
-- New sources: WuxiaWorld EU, WuxiaSpot and Scribble Hub.
+- New sources: WuxiaWorld EU, WuxiaSpot, Scribble Hub, Free Web Novel,
+  Novel Phoenix, Re:Library and Dragonholic.
+- Find and merge another source when a book stops loading: search the built-in
+  English sources from a library book, the chapter list or a failed reader
+  chapter, preview the merge, and approve it explicitly. Existing chapters keep
+  their links, read state, scroll positions and downloads; matched chapters use
+  the new source as a fallback and new chapters are appended in merged order.
+- Extension-list directory introduced by [miyomi.app](https://miyomi.app/):
+  **Settings → Extension lists (miyomi.app)** lists external novel/light-novel
+  extension lists for reference (refreshable). miyomi is only a directory that
+  introduces these lists; the lists are not built into the app and the finder
+  searches the app's native English sources.
 - Downloads tab with a live queue: chapters are queued per book, progress and
   failures are shown per chapter, downloads survive navigation, and already
   saved chapters are skipped.
