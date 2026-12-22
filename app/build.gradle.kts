@@ -43,8 +43,8 @@ android {
 
     defaultConfig {
         applicationId = "my.noveldokusha"
-        versionCode = 28
-        versionName = "2.3.9"
+        versionCode = 29
+        versionName = "2.4.0"
     }
 
     signingConfigs {
@@ -126,6 +126,7 @@ dependencies {
     implementation(projects.features.chaptersList)
     implementation(projects.features.downloads)
     implementation(projects.features.globalSourceSearch)
+    implementation(projects.features.sourceFinder)
     implementation(projects.features.databaseExplorer)
     implementation(projects.features.sourceExplorer)
     implementation(projects.features.catalogExplorer)
