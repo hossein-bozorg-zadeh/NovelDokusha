@@ -30,6 +30,12 @@
     public <init>();
 }
 
+# Glide discovers library modules from AndroidManifest meta-data and creates
+# them reflectively by class name; keep the module and its no-arg constructor.
+-keep public class com.bumptech.glide.integration.okhttp3.OkHttpGlideModule {
+    public <init>();
+}
+
 
 
 
