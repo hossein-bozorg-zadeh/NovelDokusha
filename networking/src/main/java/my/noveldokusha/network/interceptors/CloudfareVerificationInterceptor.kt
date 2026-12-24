@@ -68,11 +68,12 @@ internal class CloudFareVerificationInterceptor(
 
             clearStaleClearance(request)
 
-            val solved = try {
+            val result = try {
                 CloudflareChallengeCoordinator.solve(
                     context = appContext,
                     url = request.url.toString(),
                     userAgent = request.header("User-Agent"),
+                    isCancelled = { chain.call().isCanceled() },
                 )
             } catch (e: IOException) {
                 throw e
@@ -80,8 +81,15 @@ internal class CloudFareVerificationInterceptor(
                 throw IOException(e.message, e)
             }
 
-            if (!solved) {
-                throw CloudfareVerificationBypassFailedException()
+            when (result) {
+                CloudflareChallengeCoordinator.Result.SOLVED -> Unit
+                CloudflareChallengeCoordinator.Result.BLOCKED ->
+                    throw CloudfareVerificationBypassFailedException(
+                        "Cloudflare blocked this request from the current network " +
+                                "(blocked page). Try another network or VPN server."
+                    )
+                CloudflareChallengeCoordinator.Result.FAILED ->
+                    throw CloudfareVerificationBypassFailedException()
             }
 
             response = chain.proceed(request)

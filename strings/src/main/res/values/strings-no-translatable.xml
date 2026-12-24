@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string translatable="false" name="source_name_light_novel_translations">Light Novel Translations</string>
-    <string translatable="false" name="source_name_light_novel_world">Light Novel World</string>
     <string translatable="false" name="source_name_novelhall">NovelHall</string>
     <string translatable="false" name="source_name_novel_updates">Novel Updates</string>
     <string translatable="false" name="source_name_read_novel_full">Read Novel Full</string>

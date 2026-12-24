@@ -7,10 +7,21 @@ rendered (or have a JSON API) to be a good fit.
 
 ## Audit log
 
-Last live audit: 2026-12-20. Catalogs, book pages and chapters were probed from
+Last live audit: 2026-12-24. Catalogs, book pages and chapters were probed from
 this machine (and cross-checked with public HTTP checks when the local network
 was the suspect). What changed:
 
+- **Removed in 2.4.2 — Light Novel World (`lightnovelworld.com`) migrated:** the
+  domain now serves a notice that it has migrated entirely to
+  `novelcodex.com`, which states it is a tracking site and does not host novel
+  chapters. There is no readable catalog left, so the source file, string,
+  fixture tests and Android catalog test were removed.
+- **Cloudflare note (2026-12-24):** Novel Updates, NovelHall, Scribble Hub and
+  Re:Library are live but Cloudflare-challenged from some networks. When
+  Cloudflare returns an explicit "Sorry, you have been blocked" WAF page the
+  verification window now closes immediately with a network/VPN hint instead
+  of waiting 45 seconds. Cancelling a request (for example Stop in source
+  health) also closes its verification window.
 - **Removed in 2.3.8 — domains parked at ParkLogic (no content):** 1stKissNovel
   (`1stkissnovel.org`), BestLightNovel (`bestlightnovel.com`), Box Novel
   (`boxnovel.com`) and Korean Novels MTL (`koreanmtl.online`) all serve the

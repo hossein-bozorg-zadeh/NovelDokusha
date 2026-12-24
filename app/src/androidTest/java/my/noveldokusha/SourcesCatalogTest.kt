@@ -42,11 +42,6 @@ class SourcesCatalogTest {
     }
 
     @Test
-    fun source__light_novel_world() {
-        checkSourceCanBeOpened("Light Novel World")
-    }
-
-    @Test
     fun source__novelhall() {
         checkSourceCanBeOpened("NovelHall")
     }

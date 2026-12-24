@@ -5,7 +5,6 @@ import my.noveldokusha.scraper.databases.BakaUpdates
 import my.noveldokusha.scraper.databases.NovelUpdates
 import my.noveldokusha.scraper.sources.Dragonholic
 import my.noveldokusha.scraper.sources.FreeWebNovel
-import my.noveldokusha.scraper.sources.LightNovelWorld
 import my.noveldokusha.scraper.sources.LightNovelsTranslations
 import my.noveldokusha.scraper.sources.LocalSource
 import my.noveldokusha.scraper.sources.NovelHall
@@ -40,7 +39,6 @@ class Scraper @Inject constructor(
         my.noveldokusha.scraper.sources.NovelUpdates(networkClient),
         Reddit(),
         Sousetsuka(),
-        LightNovelWorld(networkClient),
         NovelHall(networkClient),
         WuxiaWorld(networkClient),
         WuxiaWorldEU(networkClient),

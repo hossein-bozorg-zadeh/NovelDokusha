@@ -28,9 +28,22 @@ internal object CloudflareChallengeCoordinator {
     /** How long the user has to finish a challenge before the request fails. */
     const val CHALLENGE_TIMEOUT_MS = 45_000L
 
+    private const val CANCEL_POLL_MS = 250L
+
+    enum class Result {
+        /** A `cf_clearance` cookie was obtained. */
+        SOLVED,
+
+        /** Cloudflare served an explicit block page, so retrying cannot help. */
+        BLOCKED,
+
+        /** The window was cancelled, timed out, or could not be opened. */
+        FAILED,
+    }
+
     private class Pending(
         val id: String,
-        val deferred: CompletableDeferred<Boolean>,
+        val deferred: CompletableDeferred<Result>,
     )
 
     private val lock = ReentrantLock()
@@ -54,25 +67,31 @@ internal object CloudflareChallengeCoordinator {
         if (activityRef?.get() === activity) activityRef = null
     }
 
-    fun complete(id: String, success: Boolean) {
+    fun complete(id: String, result: Result) {
         val current = pending
         if (current != null && current.id == id) {
-            current.deferred.complete(success)
+            current.deferred.complete(result)
         }
     }
 
     /**
      * Opens [CloudflareChallengeActivity] for [url] and blocks until the
-     * activity reports a `cf_clearance` cookie, the user cancels, or
-     * [CHALLENGE_TIMEOUT_MS] elapses.
+     * activity reports a `cf_clearance` cookie, an explicit Cloudflare block,
+     * the user cancels, [CHALLENGE_TIMEOUT_MS] elapses, or the HTTP call is
+     * cancelled.
      */
-    fun solve(context: Context, url: String, userAgent: String?): Boolean = lock.withLock {
+    fun solve(
+        context: Context,
+        url: String,
+        userAgent: String?,
+        isCancelled: () -> Boolean = { false },
+    ): Result = lock.withLock {
         // Android blocks activity starts from the background, and a visible
         // verification window is only reasonable while the user is in the app.
-        if (!isAppInForeground(context)) return false
+        if (!isAppInForeground(context)) return Result.FAILED
 
         val id = UUID.randomUUID().toString()
-        val deferred = CompletableDeferred<Boolean>()
+        val deferred = CompletableDeferred<Result>()
         val current = Pending(id, deferred)
         pending = current
 
@@ -84,15 +103,25 @@ internal object CloudflareChallengeCoordinator {
         }
         Handler(Looper.getMainLooper()).post {
             runCatching { context.startActivity(intent) }
-                .onFailure { deferred.complete(false) }
+                .onFailure { deferred.complete(Result.FAILED) }
         }
 
         try {
             runBlocking {
-                withTimeoutOrNull(CHALLENGE_TIMEOUT_MS) { deferred.await() } ?: false
+                var outcome = Result.FAILED
+                withTimeoutOrNull(CHALLENGE_TIMEOUT_MS) {
+                    while (!isCancelled()) {
+                        val result = withTimeoutOrNull(CANCEL_POLL_MS) { deferred.await() }
+                        if (result != null) {
+                            outcome = result
+                            break
+                        }
+                    }
+                }
+                outcome
             }
         } finally {
-            if (deferred.isActive) deferred.complete(false)
+            if (deferred.isActive) deferred.complete(Result.FAILED)
             if (pending === current) pending = null
             Handler(Looper.getMainLooper()).post {
                 activityRef?.get()?.dismissChallenge(id)

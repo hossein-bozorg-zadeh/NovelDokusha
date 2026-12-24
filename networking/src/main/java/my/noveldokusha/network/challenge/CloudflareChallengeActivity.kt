@@ -34,6 +34,16 @@ class CloudflareChallengeActivity : Activity() {
         private const val POLL_INTERVAL_MS = 250L
         private const val SAFETY_TIMEOUT_MS = 70_000L
         private const val CLEARANCE_COOKIE = "cf_clearance"
+
+        // Cloudflare's explicit WAF block page. It never sets cf_clearance, so
+        // waiting for the full timeout would only keep the user staring at it.
+        private const val BLOCK_DETECTION_SCRIPT =
+            "(function(){" +
+                "var text=(document.title||'')+'\\n'+((document.body&&document.body.innerText)||'');" +
+                "var markers=['Sorry, you have been blocked','You are unable to access'," +
+                "'Attention Required! | Cloudflare','Error 1020'];" +
+                "for(var i=0;i<markers.length;i++){if(text.indexOf(markers[i])>=0)return true;}" +
+                "return false;})()"
     }
 
     private var requestId: String = ""
@@ -48,11 +58,11 @@ class CloudflareChallengeActivity : Activity() {
         override fun run() {
             if (settled) return
             if (hasClearance()) {
-                finishWith(true)
+                finishWith(CloudflareChallengeCoordinator.Result.SOLVED)
                 return
             }
             if (SystemClock.uptimeMillis() - startedAt >= SAFETY_TIMEOUT_MS) {
-                finishWith(false)
+                finishWith(CloudflareChallengeCoordinator.Result.FAILED)
                 return
             }
             handler.postDelayed(this, POLL_INTERVAL_MS)
@@ -110,7 +120,17 @@ class CloudflareChallengeActivity : Activity() {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             val userAgent = intent.getStringExtra(EXTRA_USER_AGENT).orEmpty()
             if (userAgent.isNotBlank()) settings.userAgentString = userAgent
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    val target = view ?: return
+                    target.evaluateJavascript(BLOCK_DETECTION_SCRIPT) { result ->
+                        if (result == "true") {
+                            finishWith(CloudflareChallengeCoordinator.Result.BLOCKED)
+                        }
+                    }
+                }
+            }
         }
         val cookieManager = CookieManager.getInstance().also { it.setAcceptCookie(true) }
         cookieManager.setAcceptThirdPartyCookies(web, true)
@@ -126,7 +146,7 @@ class CloudflareChallengeActivity : Activity() {
 
         val cancel = Button(this).apply {
             text = getString(R.string.cloudflare_challenge_cancel)
-            setOnClickListener { finishWith(false) }
+            setOnClickListener { finishWith(CloudflareChallengeCoordinator.Result.FAILED) }
         }
         root.addView(
             cancel,
@@ -155,28 +175,31 @@ class CloudflareChallengeActivity : Activity() {
 
     internal fun dismissChallenge(id: String) {
         if (id != requestId) return
-        runOnUiThread { finishWith(false) }
+        runOnUiThread { finishWith(CloudflareChallengeCoordinator.Result.FAILED) }
     }
 
-    private fun finishWith(success: Boolean) {
+    private fun finishWith(result: CloudflareChallengeCoordinator.Result) {
         if (settled) return
         settled = true
         handler.removeCallbacksAndMessages(null)
         CookieManager.getInstance().flush()
-        CloudflareChallengeCoordinator.complete(requestId, success)
+        CloudflareChallengeCoordinator.complete(requestId, result)
         finish()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        finishWith(false)
+        finishWith(CloudflareChallengeCoordinator.Result.FAILED)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (!settled && requestId.isNotEmpty()) {
             settled = true
-            CloudflareChallengeCoordinator.complete(requestId, false)
+            CloudflareChallengeCoordinator.complete(
+                requestId,
+                CloudflareChallengeCoordinator.Result.FAILED
+            )
         }
         webView?.let { web ->
             web.stopLoading()
