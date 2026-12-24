@@ -1,13 +1,15 @@
 package my.noveldokusha.sourcefinder
 
 import android.content.Context
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import my.noveldoksuha.coreui.BaseViewModel
 import my.noveldoksuha.data.MergePreview
@@ -38,16 +40,18 @@ internal class SourceFinderViewModel @Inject constructor(
     override val bookUrl by StateExtra_String(state)
     override val bookTitle by StateExtra_String(state)
 
-    val query = mutableStateOf(bookTitle)
-    val isSearching = mutableStateOf(false)
-    val hasSearched = mutableStateOf(false)
-    val hits = mutableStateListOf<SourceSearchHit>()
-    val mergedSources = mutableStateListOf<MergedSourceRow>()
-    val preview = mutableStateOf<MergePreview?>(null)
-    val previewingKey = mutableStateOf<String?>(null)
-    val isApplying = mutableStateOf(false)
-    val mergeApplied = mutableStateOf(false)
-    val message = mutableStateOf("")
+    val query = MutableStateFlow(bookTitle)
+    val isSearching = MutableStateFlow(false)
+    val hasSearched = MutableStateFlow(false)
+    private val _hits = MutableStateFlow<List<SourceSearchHit>>(emptyList())
+    val hits: StateFlow<List<SourceSearchHit>> = _hits.asStateFlow()
+    private val _mergedSources = MutableStateFlow<List<MergedSourceRow>>(emptyList())
+    val mergedSources: StateFlow<List<MergedSourceRow>> = _mergedSources.asStateFlow()
+    val preview = MutableStateFlow<MergePreview?>(null)
+    val previewingKey = MutableStateFlow<String?>(null)
+    val isApplying = MutableStateFlow(false)
+    val mergeApplied = MutableStateFlow(false)
+    val message = MutableStateFlow("")
 
     private var searchJob: Job? = null
 
@@ -67,12 +71,13 @@ internal class SourceFinderViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             isSearching.value = true
             hasSearched.value = false
-            hits.clear()
+            _hits.value = emptyList()
             runCatching {
                 mergeRepository.search(title = title, excludeBookUrl = bookUrl)
             }.onSuccess { results ->
-                hits.addAll(results)
+                _hits.value = results
             }.onFailure {
+                if (it is CancellationException) throw it
                 message.value = context.getString(R.string.error_loading)
             }
             isSearching.value = false
@@ -83,18 +88,15 @@ internal class SourceFinderViewModel @Inject constructor(
     fun refreshBindings() {
         viewModelScope.launch {
             val bindings = runCatching { mergeRepository.sourcesForBook(bookUrl) }.getOrDefault(emptyList())
-            mergedSources.clear()
-            mergedSources.addAll(
-                bindings.map { binding ->
-                    MergedSourceRow(
-                        sourceId = binding.sourceId,
-                        nameStrId = scraper.sourcesList
-                            .firstOrNull { it.id == binding.sourceId }
-                            ?.nameStrId,
-                        sourceBookUrl = binding.sourceBookUrl,
-                    )
-                }
-            )
+            _mergedSources.value = bindings.map { binding ->
+                MergedSourceRow(
+                    sourceId = binding.sourceId,
+                    nameStrId = scraper.sourcesList
+                        .firstOrNull { it.id == binding.sourceId }
+                        ?.nameStrId,
+                    sourceBookUrl = binding.sourceBookUrl,
+                )
+            }
         }
     }
 

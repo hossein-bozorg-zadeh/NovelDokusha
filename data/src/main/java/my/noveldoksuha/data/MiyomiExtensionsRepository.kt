@@ -51,7 +51,10 @@ class MiyomiExtensionsRepository @Inject constructor(
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     private val gson = Gson()
-    private val listType = object : TypeToken<List<ExtensionCatalog>>() {}.type
+    private val listType = TypeToken.getParameterized(
+        List::class.java,
+        ExtensionCatalog::class.java,
+    ).type
 
     /** Cached catalog from the last refresh, or the bundled directory snapshot. */
     fun cached(): List<ExtensionCatalog> {

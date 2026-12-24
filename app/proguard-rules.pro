@@ -36,6 +36,13 @@
     public <init>();
 }
 
+# Gson reads generic signatures for TypeToken and for List fields in stored
+# models; R8 strips the Signature attribute unless it is kept explicitly.
+-keepattributes Signature
+-keep class * extends com.google.gson.reflect.TypeToken {
+    public <init>();
+}
+
 
 
 
